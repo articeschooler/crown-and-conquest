@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 1.6</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 1.8</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -205,6 +205,7 @@ button{cursor:pointer}
 
 <style>
 /* compact layout tuned for iPhone */
+.rn{width:100%;margin-top:5px;background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:7px 10px;color:var(--tx);outline:none}.rn:focus{border-color:rgba(247,198,92,.6)}
 .path summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer}
 .path summary::-webkit-details-marker{display:none}
 .path .pi{font-size:18px}.path .pt{flex:1;min-width:0}.path .pt b{display:block;font-size:14px}.path .pt small{color:var(--mu);font-size:11.5px}
@@ -285,6 +286,10 @@ const BG={
   Blacksmith:{ico:'🔨',d:'Strong arms and a forge of your own',s:{combat:14,health:10,strategy:4},gold:120,food:20,gear:['dagger','chain'],
     perks:['Starts with a steel dagger and chainmail','Mining pays 60% more','Armies get +15 equipment quality','Heavy troops, knights, siege and cannons cost 20% less','Your settlement starts with a blacksmith']}
 };
+const SPECS=['iron','stone','wood','horses','food','luxury','livestock','medicine'];
+function specOf(r){return SPECS[r.id%SPECS.length]}
+function nDisc(r,k){let d=r.member?.35:clamp(r.rel/100*.3,0,.3)+(r.trade?.1:0)+(r.ally?.1:0)+(r.vassal?.15:0);if(specOf(r)===k)d+=.15;return clamp(d,0,.6)}
+function canNTrade(r){return r.alive&&!r.war&&(r.member||r.vassal||r.rel>=10)}
 function bgIs(b){return S&&S.bg===b}
 function uCostG(k){return Math.round(UNITS[k].cost*(bgIs('Blacksmith')&&['heavy','knights','siege','cannon'].includes(k)?.8:1))}
 function buyM(){return bgIs('Merchant')?.85:1}
@@ -299,19 +304,19 @@ const TAXES=[{n:'None',m:0,h:12,d:'No income from taxes, but the people adore yo
 const TITLES={M:['Commoner','Landowner','Chief','Baron','Count','Duke','King','Emperor'],F:['Commoner','Landowner','Chieftess','Baroness','Countess','Duchess','Queen','Empress'],O:['Commoner','Landowner','Chief','Baron','Count','Duke','Monarch','Emperor']};
 const REALM=['','Lands of','Village of','Barony of','County of','Duchy of','Kingdom of','Empire of'];
 const RANK_REW=[null,{g:50,rp:5},{g:150,rp:10},{g:300,rp:20},{g:800,rp:40},{g:2000,rp:70},{g:5000,rp:110},{g:15000,rp:180}];
-function rankRewards(){if(!S||S.rankPaid==null)return;while(S.rankPaid<S.rank){S.rankPaid++;const w=RANK_REW[S.rankPaid];if(!w)continue;S.gold+=w.g;S.rp+=w.rp;
+function rankRewards(){if(!S||S.rankPaid==null)return;while(S.rankPaid<S.rank){S.rankPaid++;S.rankSince=nowWk();const w=RANK_REW[S.rankPaid];if(!w)continue;S.gold+=w.g;S.rp+=w.rp;
   const m=`🎖️ Rank reward for becoming ${RANKS[S.rankPaid].n}: +${fmt(w.g)} gold, +${w.rp} research points.`;log(m,'k');toast(m,'k')}}
 const RANKS=[
   {n:'Commoner',d:'No land or political influence'},
   {n:'Landowner',d:'Own a small piece of land',q:{land:1}},
-  {n:'Village Chief',d:'Control a small settlement',q:{settled:1,pop:25}},
-  {n:'Baron',d:'Control an established territory',q:{pop:100,sol:25,rep:10},cost:300},
-  {n:'Count',d:'Govern multiple settlements',q:{pop:500,sol:100,terr:2,rep:25,leg:30},cost:1500},
-  {n:'Duke',d:'Control a substantial region',q:{pop:2000,sol:300,terr:3,rep:40,leg:45},cost:5000},
-  {n:'King',d:'Establish an independent kingdom',q:{pop:5000,sol:750,terr:5,rep:55,leg:55},cost:12000},
-  {n:'Emperor',d:'Rule over multiple kingdoms',q:{pop:50000,sol:5000,terr:12,rep:75,leg:70},cost:50000}
+  {n:'Village Chief',d:'Control a small settlement',q:{settled:1,pop:40}},
+  {n:'Baron',d:'Control an established territory',q:{pop:200,sol:50,rep:15,held:20},cost:500},
+  {n:'Count',d:'Govern multiple settlements',q:{pop:800,sol:150,terr:3,rep:30,leg:35,held:40},cost:2500},
+  {n:'Duke',d:'Control a substantial region',q:{pop:3000,sol:400,terr:5,rep:45,leg:50,held:60},cost:8000},
+  {n:'King',d:'Establish an independent kingdom',q:{pop:8000,sol:1000,terr:8,rep:60,leg:60,held:80},cost:20000},
+  {n:'Emperor',d:'Rule over multiple kingdoms',q:{pop:60000,sol:6000,terr:16,rep:80,leg:75,held:104},cost:80000}
 ];
-const QL={land:['Own land',()=>S.land?1:0],settled:['Settlement',()=>S.settled?1:0],pop:['Population',()=>realmPop()],sol:['Soldiers',()=>soldiers()],terr:['Territories',()=>realmTerr()],rep:['Reputation',()=>st().reputation],leg:['Legitimacy',()=>st().legitimacy]};
+const QL={held:['Weeks in title',()=>nowWk()-(S.rankSince??-9999)],land:['Own land',()=>S.land?1:0],settled:['Settlement',()=>S.settled?1:0],pop:['Population',()=>realmPop()],sol:['Soldiers',()=>soldiers()],terr:['Territories',()=>realmTerr()],rep:['Reputation',()=>st().reputation],leg:['Legitimacy',()=>st().legitimacy]};
 const BLD={
   farm:{n:'Farm',ico:'🌾',cost:150,wk:2,res:{wood:10},rank:2,max:30,d:'+30 food/week per level (seasonal)'},
   housing:{n:'Housing',ico:'🏠',cost:100,wk:2,res:{wood:15},rank:2,max:30,d:'+40 population capacity'},
@@ -340,7 +345,8 @@ const UNITS={
   cavalry:{n:'Cavalry',ico:'🐎',d:'Mobile mounted units',cost:150,wk:6,pow:8,wage:7,horses:1,ok:()=>cnt('barracks')>0&&S.rank>=3,why:'Requires barracks · Baron'},
   knights:{n:'Royal knights',ico:'🏇',d:'Elite armored warriors',cost:300,wk:10,pow:15,wage:14,horses:1,iron:3,ok:()=>cnt('castle')>0&&S.rank>=5,why:'Requires castle · Duke'},
   siege:{n:'Siege engines',ico:'🪨',d:'Breaks fortifications',cost:500,wk:8,pow:2,wage:8,wood:30,iron:5,crew:5,ok:()=>cnt('blacksmith')>0&&S.rank>=4,why:'Requires blacksmith · Count'},
-  cannon:{n:'Cannons',ico:'💣',d:'Devastating guns that shatter walls',cost:800,wk:8,pow:25,wage:10,iron:20,crew:10,ok:()=>tech('gunpowder')&&cnt('blacksmith')>0,why:'Requires the Gunpowder innovation'}
+  musket:{n:'Musketeers',ico:'🔫',d:'Gunpowder infantry that mows down pikes and knights',cost:220,wk:8,pow:12,wage:9,iron:3,ok:()=>tech('firearms')&&cnt('barracks')>0&&cnt('blacksmith')>0,why:'Gunpowder Age · requires Firearms'},
+  cannon:{n:'Cannons',ico:'💣',d:'Devastating guns that shatter walls',cost:800,wk:8,pow:25,wage:10,iron:20,crew:10,ok:()=>tech('gunpowder')&&cnt('blacksmith')>0,why:'Gunpowder Age · requires Gunpowder'}
 };
 const BASE_PX={food:1,wood:3,stone:5,iron:8,horses:40,livestock:25,luxury:30,medicine:20};
 const RES=[['food','🍞','Food',50],['wood','🪵','Wood',20],['stone','🪨','Stone',20],['iron','⛓️','Iron',10],['horses','🐎','Horses',5],['livestock','🐄','Livestock',2],['luxury','💎','Luxury goods',2],['medicine','🧪','Medicine',2]];
@@ -364,21 +370,31 @@ const VENT={
   expedition:{n:'Distant expedition',ico:'🧭',cost:5000,wk:16,rank:3,d:'High risk, high reward. May discover new lands'},
   company:{n:'Charter a trading company',ico:'🏛️',cost:20000,wk:12,rank:5,d:'Permanent +350 G/week once chartered (max 3)'}
 };
+const AGES=[
+  {n:'Dark Age',ico:'🕯️',d:'Mud, wood and iron. Survive and grow.'},
+  {n:'Feudal Age',ico:'🛡️',d:'Lords, levies and the first stone keeps.',need:{rank:3,tech:2}},
+  {n:'Age of Castles',ico:'🏰',d:'Great walls, knights and learned courts.',need:{rank:5,tech:7}},
+  {n:'Gunpowder Age',ico:'💥',d:'Cannon and musket remake the art of war.',need:{rank:6,tech:11,year:25}}
+];
+function ageOf(){let a=0;for(let i=1;i<AGES.length;i++){const n=AGES[i].need;if(S.rank>=n.rank&&techCount()>=n.tech&&S.year>=(n.year||0))a=i;else break}return a}
+function ageCheck(){const a=ageOf();if(S.age==null){S.age=a;return}while(S.age<a){S.age++;const A=AGES[S.age];const m=`${A.ico} A new era dawns: the ${A.n}! ${A.d}`;log(m,'k');toast(m,'k')}}
 const TECH=[
-  {id:'croprot',n:'Crop rotation',ico:'🌱',c:20,rank:2,d:'Farms produce 25% more food'},
-  {id:'masonry',n:'Masonry',ico:'🧱',c:30,rank:2,d:'Construction is 25% faster'},
-  {id:'longbow',n:'Longbows',ico:'🏹',c:40,rank:2,d:'Archers +1.5 power'},
-  {id:'plow',n:'Heavy plough',ico:'🐂',c:50,rank:3,d:'Farms produce another 25% more food'},
-  {id:'stirrup',n:'Stirrups',ico:'🐎',c:60,rank:3,d:'Cavalry +3 and knights +4 power'},
-  {id:'medicine',n:'Medicine',ico:'🧪',c:70,rank:3,d:'Plagues kill half as many, slow health regeneration'},
-  {id:'banking',n:'Banking',ico:'🏦',c:90,rank:4,d:'Trade income +25%'},
-  {id:'admin',n:'Bureaucracy',ico:'🗂️',c:110,rank:4,d:'+1 construction slot, taxes +10%'},
-  {id:'engineering',n:'Engineering',ico:'⚙️',c:130,rank:4,d:'Siege engines twice as effective, walls +10% defense'},
-  {id:'printing',n:'Printing press',ico:'📰',c:180,rank:5,d:'Research 30% faster, legitimacy slowly grows'},
-  {id:'navigation',n:'Navigation',ico:'🧭',c:200,rank:5,d:'Ventures return 25% more and expeditions are safer'},
-  {id:'gunpowder',n:'Gunpowder',ico:'💥',c:260,rank:5,d:'Unlocks cannons'},
-  {id:'tactics',n:'Combined arms',ico:'🎖️',c:320,rank:6,d:'All armies +15% strength'},
-  {id:'statecraft',n:'Statecraft',ico:'👑',c:380,rank:6,d:'Vassal tribute +50%, integration takes 6 weeks'}
+  {id:'croprot',age:0,n:'Crop rotation',ico:'🌱',c:20,rank:2,d:'Farms produce 25% more food'},
+  {id:'masonry',age:0,n:'Masonry',ico:'🧱',c:30,rank:2,d:'Construction is 25% faster'},
+  {id:'longbow',age:0,n:'Longbows',ico:'🏹',c:40,rank:2,d:'Archers +1.5 power'},
+  {id:'plow',age:1,n:'Heavy plough',ico:'🐂',c:50,rank:3,d:'Farms produce another 25% more food'},
+  {id:'stirrup',age:1,n:'Stirrups',ico:'🐎',c:60,rank:3,d:'Cavalry +3 and knights +4 power'},
+  {id:'medicine',age:1,n:'Medicine',ico:'🧪',c:70,rank:3,d:'Plagues kill half as many, slow health regeneration'},
+  {id:'banking',age:1,n:'Banking',ico:'🏦',c:90,rank:4,d:'Trade income +25%'},
+  {id:'admin',age:1,n:'Bureaucracy',ico:'🗂️',c:110,rank:4,d:'+1 construction slot, taxes +10%'},
+  {id:'engineering',age:1,n:'Engineering',ico:'⚙️',c:130,rank:4,d:'Siege engines twice as effective, walls +10% defense'},
+  {id:'printing',age:2,n:'Printing press',ico:'📰',c:180,rank:5,d:'Research 30% faster, legitimacy slowly grows'},
+  {id:'navigation',age:2,n:'Navigation',ico:'🧭',c:200,rank:5,d:'Ventures return 25% more and expeditions are safer'},
+  {id:'tactics',age:2,n:'Combined arms',ico:'🎖️',c:320,rank:6,d:'All armies +15% strength'},
+  {id:'gunpowder',age:3,n:'Gunpowder',ico:'💥',c:600,rank:6,d:'Unlocks cannons that shatter walls'},
+  {id:'firearms',age:3,n:'Firearms',ico:'🔫',c:800,rank:6,d:'Unlocks musketeers, the deadliest infantry'},
+  {id:'bastions',age:3,n:'Star forts',ico:'⭐',c:900,rank:6,d:'Walls built to resist cannon: +30% defense'},
+  {id:'statecraft',age:2,n:'Statecraft',ico:'👑',c:380,rank:6,d:'Vassal tribute +50%, integration takes 6 weeks'}
 ];
 const GEAR=[
   {id:'dagger',n:'Steel dagger',ico:'🗡️',c:40,d:'+3 combat',f(){gain('combat',3)}},
@@ -427,7 +443,7 @@ const AMB=[
   {id:'l4',ph:2,n:'Hordebreaker',d:'Destroy a barbarian horde',p:()=>[S.stats.hordes,1],rw:{g:6000,rep:8,leg:5}},
   {id:'l5',ph:2,n:'Crowned',d:'Become a King',p:()=>[S.rank,6],rw:{g:10000,leg:8,rp:60}},
   {id:'l6',ph:2,n:'Conqueror',d:'Conquer or integrate 2 kingdoms',p:()=>[S.annexed,2],rw:{g:10000,rep:8}},
-  {id:'l7',ph:2,n:'Lord of many',d:'Hold 3 vassals at once',p:()=>[S.rivals.filter(r=>r.alive&&r.vassal).length,3],rw:{g:12000,leg:6}},
+  {id:'l7',ph:2,n:'Lord of many',d:'Hold 3 vassals or kingdom realms at once',p:()=>[S.rivals.filter(r=>r.alive&&(r.vassal||r.member)).length,3],rw:{g:12000,leg:6}},
   {id:'l8',ph:2,n:'Dynasty',d:'Reach the third generation',p:()=>[S.gen,3],rw:{g:8000,leg:10}},
   {id:'l9',ph:2,n:'Enlightened age',d:'Research every innovation',p:()=>[techCount(),TECH.length],rw:{g:15000,rep:10}},
   {id:'l10',ph:2,n:'Emperor',d:'Become an Emperor',p:()=>[S.rank,7],rw:{g:30000,leg:10,rep:10}}
@@ -450,21 +466,22 @@ const alive=a=>a.filter(p=>p.alive);
 function soldiers(){let n=S.mercs;for(const k in UNITS)if(k!=='siege'&&k!=='cannon')n+=S.army[k]||0;return n}
 function tech(id){return !!(S.tech&&S.tech[id])}
 function techCount(){return Object.keys(S.tech||{}).length}
+function techLock(t){if(S.rank<t.rank)return `🔒 ${RANKS[t.rank].n}`;if((S.age||0)<(t.age||0))return `🔒 ${AGES[t.age].n}`;return ''}
 function upow(k){let p=UNITS[k].pow;if(k==='archers'&&tech('longbow'))p+=1.5;if(k==='cavalry'&&tech('stirrup'))p+=3;if(k==='knights'&&tech('stirrup'))p+=4;if(k==='siege'&&tech('engineering'))p*=2;return p}
 function inj(){return (S.gear&&S.gear.plate)?.35:(S.gear&&S.gear.chain)?.6:1}
 function rpWeek(){if(!S.settled)return 0;return (1+st().intelligence/25+lvl('university')*4+cnt('library')*3+(S.edicts&&S.edicts.schools?2:0))*(tech('printing')?1.3:1)}
 function breach(){return (S.army.siege||0)*(tech('engineering')?2:1)+(S.army.cannon||0)*4}
 function inTraining(){return S.training.reduce((a,t)=>a+(t.k==='militia'?0:t.n),0)}
 function trainCap(){return lvl('barracks')*20}
-function realmPop(){return S.pop+S.rivals.reduce((a,r)=>a+(r.alive&&r.vassal?r.pop:0),0)}
-function realmTerr(){return S.terr+S.rivals.reduce((a,r)=>a+(r.alive&&r.vassal?r.terr:0),0)}
+function realmPop(){return S.pop+S.rivals.reduce((a,r)=>a+(r.alive&&(r.vassal||r.member)?r.pop:0),0)}
+function realmTerr(){return S.terr+S.rivals.reduce((a,r)=>a+(r.alive&&(r.vassal||r.member)?r.terr:0),0)}
 function popCap(){return 40+lvl('housing')*40+Math.max(0,S.terr-1)*300+(S.b.castle?S.b.castle.l*300:0)+(S.b.palace?S.b.palace.l*1000:0)}
 function wages(){let w=S.mercs*5;for(const k in UNITS)w+=S.army[k]*UNITS[k].wage;return w}
 function maint(){let m=0;for(const k in S.b)m+=S.b[k].c*S.b[k].l*Math.ceil(BLD[k].cost/400);return m}
 function gain(k,a){const s=st();s[k]=C(s[k]+(a>0?a*(1-s[k]/125):a))}
 function price(k){let p=BASE_PX[k]*S.px[k];if(k==='food'&&seas()===3)p*=1.4;if((k==='iron'||k==='horses')&&S.rivals.some(r=>r.alive&&r.war))p*=1.3;return p}
 function armyPower(){let raw=S.mercs*4;for(const k in UNITS)raw+=(S.army[k]||0)*upow(k);const s=st();return (tech('tactics')?1.15:1)*raw*(0.6+S.morale/250)*(0.7+S.exp/300)*(0.7+S.equip/300)*(0.8+s.strategy/250)*(1-S.fatigue/250)*(seas()===3?0.88:1)}
-function defMult(){return 1+(tech('engineering')?.1:0)+(S.b.walls?S.b.walls.l*0.25:0)+(S.b.castle?0.35:0)}
+function defMult(){return 1+(tech('bastions')?.3:0)+(tech('engineering')?.1:0)+(S.b.walls?S.b.walls.l*0.25:0)+(S.b.castle?0.35:0)}
 function rulerTitle(){const r=S.ruler;return `${TITLES[r.gender][S.rank]} ${r.name}${S.rank>=3?' '+roman(r.num||1):''}`}
 function realmName(){if(S.rank===0)return 'House '+S.family;if(S.rank===1||!S.settled)return 'Lands of House '+S.family;return REALM[S.rank]+' '+S.home}
 
@@ -483,13 +500,17 @@ function ventureDone(v){const u=VENT[v.k],r=Math.random();
   if(r<.9){const g=Math.round(v.c*1.5);S.gold+=g;S.res.luxury+=10;if(S.settled)S.lands.push(genLand());log(`🧭 Your explorers return with ${fmt(g)} gold, rare goods, and maps of unclaimed land.`,'k');return}
   const g=v.c*4;S.gold+=g;log(`🧭 Your expedition found a fabled city of gold! +${fmt(g)} gold.`,'k')}
 function terrPrice(r){return Math.round(r.pop/Math.max(1,r.terr)*4+r.power/Math.max(1,r.terr)*3+2000)}
-function levies(){return S.rivals.reduce((a,r)=>a+(r.alive&&r.vassal?r.power*.25*(r.rel>-30?1:.4):0),0)}
+function levies(){return S.rivals.reduce((a,r)=>a+(r.alive&&r.vassal?r.power*.25*(r.rel>-30?1:.4):r.alive&&r.member?r.power*.6:0),0)}
 function nowWk(){return S.year*52+S.week}
-function integCost(r){return Math.round(2000+r.pop*.5)}
+function integCost(r,t){return Math.round((2000+r.pop*.5)*(t==='member'?.6:1))}
+function memberInc(r){return r.pop*.1*(tech('statecraft')?1.25:1)}
+function cleanName(s){return String(s||'').replace(/[^\p{L}\p{N} \-]/gu,'').replace(/\s+/g,' ').trim().slice(0,24)}
 function integWhy(r){const w=nowWk()-(r.vsince??nowWk());if(r.integ>0)return '';if(w<26)return `Must be your vassal for 26 weeks (${w} so far)`;if(r.rel<25)return `Needs relations of 25 (now ${Math.round(r.rel)})`;if(S.gold<integCost(r))return `Need ${fmt(integCost(r)-S.gold)} more gold`;return ''}
-function integrate(r){const p=r.pop,n=Math.round(r.power*.35/3);S.pop+=p;S.terr+=r.terr;S.army.infantry+=n;
+function makeMember(r){r.vassal=false;r.member=true;r.integ=0;r.rel=100;r.war=false;r.ally=false;r.trade=false;if(r.fights!=null&&S.rivals[r.fights])S.rivals[r.fights].fights=null;r.fights=null;gain('legitimacy',4);gain('reputation',4);
+  log(`👑 ${r.name} joins your kingdom. It keeps its name and ruler, pays full taxes, and its army marches with yours.`,'k');toast(`👑 ${r.name} is now part of your kingdom!`,'k')}
+function integrate(r){const p=r.pop,n=Math.round(r.power*.35/3),gd=Math.round(r.pop*.6);S.pop+=p;S.terr+=r.terr;S.army.infantry+=n;S.gold+=gd;r.member=false;r.ally=false;r.trade=false;r.war=false;r.vassal=false;r.integ=0;
   r.alive=false;r.vassal=false;r.integ=0;S.annexed++;gain('legitimacy',5);gain('reputation',5);
-  log(`🏰 ${r.name} is fully integrated into your realm! +${r.terr} territories, +${fmt(p)} population, +${fmt(n)} infantry.`,'k');toast(`🏰 ${r.name} is now part of your realm!`,'k')}
+  log(`🏰 ${r.name} is annexed into your nation! +${r.terr} territories, +${fmt(p)} population, +${fmt(gd)} gold from their treasury, +${fmt(n)} infantry.`,'k');toast(`🏰 ${r.name} is now part of your realm!`,'k')}
 function fundCost(r){return Math.round(1500*(1+r.terr*.3)+r.pop*.05)}
 function threatsWeek(){
   S.threats=S.threats.filter(t=>{
@@ -564,7 +585,7 @@ function startGame(){
   CF.world=null;showGame();save();
 }
 function continueGame(){S=load();if(!S)return;showGame()}
-function migrate(){if(S.rankPaid==null)S.rankPaid=S.rank||0;S.tech=S.tech||{};S.rp=S.rp||0;S.gear=S.gear||{};S.quests=S.quests||[];S.questWk=S.questWk||0;S.goals=S.goals||{};S.threats=S.threats||[];S.stats=Object.assign({quests:0,wins:0,warsWon:0,hordes:0},S.stats||{});if(S.army.cannon==null)S.army.cannon=0;S.council=S.council||{};S.edicts=S.edicts||{};S.ventures=S.ventures||[];S.companies=S.companies||0;S.tourneyCd=S.tourneyCd||0}
+function migrate(){if(S.rankSince==null)S.rankSince=nowWk()-200;if(S.rankPaid==null)S.rankPaid=S.rank||0;S.tech=S.tech||{};S.rp=S.rp||0;S.gear=S.gear||{};S.quests=S.quests||[];S.questWk=S.questWk||0;S.goals=S.goals||{};S.threats=S.threats||[];S.stats=Object.assign({quests:0,wins:0,warsWon:0,hordes:0},S.stats||{});if(S.army.cannon==null)S.army.cannon=0;if(S.army.musket==null)S.army.musket=0;if(S.age==null)S.age=ageOf();S.council=S.council||{};S.edicts=S.edicts||{};S.ventures=S.ventures||[];S.companies=S.companies||0;S.tourneyCd=S.tourneyCd||0}
 function showGame(){migrate();$('create').hidden=true;$('game').hidden=false;$('dock').hidden=false;UI={tab:null,rival:null};window.scrollTo(0,0);render();showPending()}
 function restart(){wipe();S=null;$('evs').classList.remove('on');closeTab();$('game').hidden=true;$('dock').hidden=true;$('create').hidden=false;CF.world=null;renderCreate();window.scrollTo(0,0)}
 function restoreCk(){const c=load(CKEY);if(!c)return;S=c;save();$('evs').classList.remove('on');render();toast('Restored to the start of the season.','k')}
@@ -591,6 +612,7 @@ function econ(){
     if(lvl('mine'))inc['Mining']=lvl('mine')*80*d.inc;
     if(S.terr>1)inc['Conquered lands']=(S.terr-1)*25*d.inc;
     const tb=S.rivals.reduce((a,r)=>a+(r.alive&&r.vassal?r.pop*0.05*(r.rel>-30?1:.5)*(tech('statecraft')?1.5:1):0),0);if(tb)inc['Vassal tribute']=tb;
+    const mb=S.rivals.reduce((a,r)=>a+(r.alive&&r.member?memberInc(r):0),0);if(mb)inc['Kingdom realms']=mb;
     const w=wages();if(w)exp['Military wages']=w;
     if(S.rank>2)exp['Government wages']=(S.rank-2)*20;
     const m=maint();if(m)exp['Maintenance']=m;
@@ -613,21 +635,27 @@ function fight(enemy,o){
   if(o.def){me*=defMult()*(1+0.5*S.army.archers/Math.max(1,soldiers()));S.rivals.forEach(r=>{if(r.alive&&r.ally&&!r.war)me+=r.power*0.12})}
   else S.rivals.forEach(r=>{if(r.alive&&r.ally&&!r.war)me+=r.power*0.05});
   if(me>0)me+=levies()*(o.def?1.2:1);
-  if(me<=0)return {win:false,eLoss:0};
-  const a=me*R(75,125)/100,b=Math.max(1,enemy)*R(75,125)/100,win=a>=b;
-  loseFrac(win?clamp(0.03+0.12*b/a,0.02,0.2):clamp(0.2+0.15*(b/a-1),0.2,0.6));
-  const eLoss=win?clamp(0.25+0.2*(a/b-1),0.25,0.8):clamp(0.05+0.1*a/b,0.05,0.2);
+  if(me<=0)return {win:false,eLoss:0,lost:0,killed:0};
+  const troops=()=>soldiers()+(S.army.siege||0)+(S.army.cannon||0),before=troops();
+  const a=me*R(85,115)/100,b=Math.max(1,enemy)*R(85,115)/100,win=a>=b,close=Math.min(a,b)/Math.max(a,b);
+  // evenly matched armies bleed each other dry; a much stronger army barely suffers
+  const wl=clamp(.6*close*close,.01,.6),ll=clamp(.55+.35*close,.5,.92);
+  loseFrac(win?wl:ll);
+  const eLoss=win?ll:wl,lost=Math.max(0,before-troops()),killed=Math.round(Math.max(1,enemy)*eLoss*(before/Math.max(1,me)));
   S.exp=C(S.exp+(win?6:3));S.fatigue=C(S.fatigue+20);S.morale=C(S.morale+(win?8:-12));
   gain('strategy',win?1:.5);gain('leadership',.5);
   const s=st();
   if(win)S.stats.wins++;
+  const odds=close>.85?'a bloody, evenly matched battle':win?(close<.4?'a crushing victory':'a hard-won victory'):(close<.4?'a hopeless fight':'a bitter defeat');
+  log(`⚔️ Battle report: ${odds}. You lost ${fmt(lost)} of ${fmt(before)} troops; the enemy lost about ${fmt(killed)}.`,win?'g':'b');
+  toast(`⚔️ ${win?'Victory':'Defeat'}: −${fmt(lost)} of your troops · enemy −${fmt(killed)}`,win?'g':'b');
   if(Math.random()<0.15*(1-s.combat/130)*inj()){const d=R(8,25);s.health=C(s.health-d);log(`You were wounded in the fighting (−${d} health).`,'b')}
   if(!win&&Math.random()<0.025*(1-s.combat/100)*(S.gear.plate?.5:1)){S.deathCause='fell in battle';s.health=0}
-  return {win,eLoss};
+  return {win,eLoss,lost,killed};
 }
 function damageBuilding(src){const ks=Object.keys(S.b).filter(k=>!BLD[k].wonder);if(!ks.length)return;const k=pick(ks),b=S.b[k];
   if(b.c>1)b.c--;else if(b.l>1)b.l--;else delete S.b[k];log(`${src} ${b.c>=1&&S.b[k]?'damaged':'destroyed'} your ${BLD[k].n.toLowerCase()}.`,'b')}
-function startWar(r,byMe){r.war=true;r.ws=0;r.ww=0;r.ally=false;r.trade=false;r.vassal=false;r.rel=Math.min(r.rel,-50);
+function startWar(r,byMe){if(r.member||!r.alive)return;r.war=true;r.ws=0;r.ww=0;r.ally=false;r.trade=false;r.vassal=false;r.rel=Math.min(r.rel,-50);
   if(byMe)log(`You declare war on the Kingdom of ${r.name}!`,'k');else{log(`The Kingdom of ${r.name} has declared war on you!`,'b');toast(`⚔️ ${r.name} has declared war on you!`,'b')}}
 function endWar(r){r.war=false;r.ws=0;r.ww=0}
 function forcedPeace(r){endWar(r);r.rel=-30;gain('legitimacy',-15);
@@ -670,7 +698,7 @@ function week(){
     S.stability+=(C(S.happy*.5+s.legitimacy*.35+s.dread*.15+(S.b.castle?8:0)+(cnt('cathedral')?4:0)+(S.edicts.watch?5:0)-wars*4)-S.stability)*0.08;
     s.legitimacy=C(s.legitimacy+(S.stability>55?.05:-.03)+(S.b.palace?S.b.palace.l*.08:0)+(S.b.castle?.04:0));
     s.dread=C(s.dread-.05);
-    if(S.rank<2&&S.pop>=25){S.rank=2;S.maxRank=Math.max(S.maxRank,2);log('Your people proclaim you their Village Chief.','k')}
+    if(S.rank<2&&S.pop>=40){S.rank=2;S.maxRank=Math.max(S.maxRank,2);log('Your people proclaim you their Village Chief.','k')}
   }
   S.peakPop=Math.max(S.peakPop,realmPop());
   // construction
@@ -693,21 +721,21 @@ function week(){
     const gr=d.grow||1,small=r.terr<=2?2.5:1;
     r.pop=Math.round(r.pop*(1+.0008*gr*small)+(r.terr<=2?R(0,3)*gr:0));
     r.power=Math.min(r.power*(1+.0015*gr*small)+R(0,2)*gr,r.pop*.5);
-    if(!r.vassal){const tp=myPow*(d.tgt||.85),cr=(d.cr||.02)*(r.young?2:1);
+    if(!r.vassal&&!r.member){const tp=myPow*(d.tgt||.85),cr=(d.cr||.02)*(r.young?2:1);
       if(r.power<tp){r.power+=(tp-r.power)*cr;const need=r.power*2.2;if(r.pop<need)r.pop=Math.round(r.pop+(need-r.pop)*cr*1.5)}}
     if(!r.war&&r.fights==null&&r.terr<6&&Math.random()<.004*gr){r.terr++;r.pop+=R(200,600);if(r.young||Math.random()<.3)log(`The Kingdom of ${r.name} expands its borders and now holds ${r.terr} territories.`)}
     if(r.young&&r.terr>=3)r.young=false;
-    if(!r.war&&!r.vassal)r.rel+=r.rel>0?-.1:.1;if(r.ally)r.rel=Math.min(100,r.rel+.15);if(r.trade)r.rel=Math.min(100,r.rel+.05);
+    if(!r.war&&!r.vassal&&!r.member)r.rel+=r.rel>0?-.1:.1;if(r.ally)r.rel=Math.min(100,r.rel+.15);if(r.trade)r.rel=Math.min(100,r.rel+.05);
     r.rel=clamp(r.rel,-100,100);if(r.spy>0)r.spy--;
     if(r.fights!=null){const o=S.rivals[r.fights];
       if(!o||!o.alive){r.fights=null}
       else if(Math.random()<.06){const rw=Math.random()<r.power/(r.power+o.power),w=rw?r:o,l=rw?o:r,p=Math.round(l.pop/Math.max(1,l.terr));
         w.terr++;l.terr--;w.pop+=p;l.pop-=p;l.power*=.8;r.fights=null;o.fights=null;log(`${w.name} has seized a territory from ${l.name}.`);
         if(l.terr<=0){l.alive=false;if(l.war||l.vassal||l.ally)log(`${l.name} has been wiped out by ${w.name}. Your ${l.war?'war':l.vassal?'vassal':'alliance'} with them is over.`,'b');else log(`The Kingdom of ${l.name} has been conquered by ${w.name}.`,'b')}}}
-    else if(Math.random()<.004){const others=al.filter(o=>o!==r&&o.fights==null&&o.alive);
+    else if(!r.member&&Math.random()<.004){const others=al.filter(o=>o!==r&&o.fights==null&&o.alive&&!o.member);
       if(others.length){const o=pick(others);r.fights=o.id;o.fights=r.id;log(`The Kingdom of ${r.name} has declared war on ${o.name}${o.ally?', your ally':''}.`);
         if(o.ally&&!r.war&&!r.ally&&!r.vassal&&S.rank>=3)ask('call',{ally:o.id,enemy:r.id})}}
-    if(S.rank>=3&&!r.war&&!r.ally&&!r.vassal){const p=(r.rel<-30?.008:r.rel<0?.002:.0005)*(r.trait==='Aggressive'?2:1)*(r.power>myPow*1.3?2:.4)*d.enemy;if(Math.random()<p)startWar(r,false)}
+    if(S.rank>=3&&!r.war&&!r.ally&&!r.vassal&&!r.member){const p=(r.rel<-30?.008:r.rel<0?.002:.0005)*(r.trait==='Aggressive'?2:1)*(r.power>myPow*1.3?2:.4)*d.enemy;if(Math.random()<p)startWar(r,false)}
     if(r.vassal){r.rel=clamp(r.rel-.05,-100,100);if(r.rel<-40&&r.power>myPow*.9&&Math.random()<.01){r.vassal=false;startWar(r,false);log(`Your vassal ${r.name} rises in rebellion!`,'b')}}
     if(r.war){r.ww++;
       if(Math.random()<.3){const e=r.power*R(25,55)/100*(seas()===3?.85:1),res=fight(e,{def:true});r.power=Math.max(20,r.power-e*res.eLoss);
@@ -717,11 +745,12 @@ function week(){
         r.ws=clamp(r.ws,-100,100);if(r.ws<=-100)forcedPeace(r)}}
   });
   // new realms rise where old ones fell
-  {const na=S.rivals.filter(r=>r.alive&&!r.vassal).length;if((na<5&&Math.random()<(d.rise||.07))||(na<7&&Math.random()<(d.rise||.07)/3))riseRealm()}
+  {const na=S.rivals.filter(r=>r.alive&&!r.vassal&&!r.member).length;if((na<5&&Math.random()<(d.rise||.07))||(na<7&&Math.random()<(d.rise||.07)/3))riseRealm()}
   S.rivals.forEach(r=>{if(!r.alive){r.war=r.vassal=r.ally=r.trade=false;r.integ=0;r.fights=null;return}
     if(r.vassal){if(r.vsince==null)r.vsince=nowWk()}else r.vsince=null;
-    if(r.integ>0){if(!r.vassal||r.rel<0){r.integ=0;log(`Integration of ${r.name} has failed. Their nobles resisted your rule.`,'b')}else if(--r.integ<=0)integrate(r)}});
-  S.rivals.forEach(r=>{if(r.alive&&r.vassal){const m=r.rel>-30?1:.5;S.res.food+=Math.round(r.pop*.02*m);S.res.wood+=Math.round(r.pop/1500*m);S.res.stone+=Math.round(r.pop/1500*m);S.res.iron+=Math.round(r.pop/3000*m)}});
+    if(r.member)r.rel=100;
+    if(r.integ>0){if(!r.vassal||r.rel<0){r.integ=0;log(`Integration of ${r.name} has failed. Their nobles resisted your rule.`,'b')}else if(--r.integ<=0)(r.integType==='member'?makeMember(r):integrate(r))}});
+  S.rivals.forEach(r=>{if(r.alive&&(r.vassal||r.member)){const m=r.member?1.5:r.rel>-30?1:.5;S.res.food+=Math.round(r.pop*.02*m);S.res.wood+=Math.round(r.pop/1500*m);S.res.stone+=Math.round(r.pop/1500*m);S.res.iron+=Math.round(r.pop/3000*m)}});
   // frontier lands
   if(S.settled&&S.lands.length<3&&Math.random()<.04){S.lands.push(genLand());log('Scouts report unclaimed land on your frontier.')}
   // family
@@ -951,7 +980,7 @@ const A={
   found(){if(!S.land||S.settled)return;if(S.followers<8)return toast('You need at least 8 followers.','b');if(!pay(100))return;
     S.settled=true;S.terr=1;S.pop=12+S.followers*2;S.followers=0;S.b={farm:{c:bgIs('Farmer')?3:1,l:1},housing:{c:1,l:1}};if(bgIs('Blacksmith'))S.b.blacksmith={c:1,l:1};S.lands=[genLand(),genLand()];S.happy=65;S.stability=55;
     say(`You found the village of ${S.home}. ${Math.round(S.pop)} settlers call it home.`,'k');
-    if(S.pop>=25){S.rank=Math.max(S.rank,2);S.maxRank=Math.max(S.maxRank,2);log('Your people proclaim you their Village Chief.','k')}},
+    if(S.pop>=40){S.rank=Math.max(S.rank,2);S.maxRank=Math.max(S.maxRank,2);log('Your people proclaim you their Village Chief.','k')}},
   council(k){const t=(S.council[k]||0)+1,c=CTIER[t];if(!c)return;if(S.rank<c.rank)return toast(`Tier ${t} needs the rank of ${RANKS[c.rank].n}.`,'b');if(!pay(c.cost))return;S.council[k]=t;spend('Royal council',c.cost);say(`${t===1?'You appoint':'You promote'} a ${['','capable','renowned','legendary'][t]} ${COUNCIL[k].n.toLowerCase()} to your council.`,'g')},
   dismiss(k){S.council[k]=0;toast(`${COUNCIL[k].n} dismissed.`)},
   edict(k){S.edicts[k]=!S.edicts[k];say(S.edicts[k]?`You proclaim the edict: ${EDICTS[k].n}.`:`You repeal the edict: ${EDICTS[k].n}.`,S.edicts[k]?'g':'')},
@@ -981,7 +1010,7 @@ const A={
     else{let m=`${Q.ico} You failed the quest: ${q.n}.`;if(Q.hurt&&Math.random()<.5*inj()){const d=R(5,15);st().health=C(st().health-d);m+=` You were hurt (−${d} health).`}gain(Q.k,.5);say(m,'b')}},
   rerollQuests(){if(!pay(10+S.rank*20))return;refreshQuests();toast('New quests posted.','g')},
   gear(id){const g=GEAR.find(x=>x.id===id);if(!g||S.gear[id])return;if(g.rank&&S.rank<g.rank)return;if(!pay(g.c))return;S.gear[id]=true;if(g.f)g.f();say(`${g.ico} You acquire a ${g.n.toLowerCase()}.`,'g')},
-  research(id){const t=TECH.find(x=>x.id===id);if(!t||tech(id))return;if(S.rank<t.rank)return;if(S.rp<t.c)return toast(`Needs ${t.c} research points.`,'b');S.rp-=t.c;S.tech[id]=true;say(`🔬 Your scholars perfect ${t.n}! ${t.d}.`,'k')},
+  research(id){const t=TECH.find(x=>x.id===id);if(!t||tech(id))return;if(techLock(t))return toast('Not available in this age yet.','b');if(S.rp<t.c)return toast(`Needs ${t.c} research points.`,'b');S.rp-=t.c;S.tech[id]=true;say(`🔬 Your scholars perfect ${t.n}! ${t.d}.`,'k')},
   goal(id){const a=AMB.find(x=>x.id===id);if(!a||!ambReady(a))return;S.goals[id]=true;const w=a.rw,o=[];
     if(w.g){S.gold+=w.g;o.push(`${fmt(w.g)} gold`)}if(w.leg){gain('legitimacy',w.leg);o.push(`+${w.leg} legitimacy`)}if(w.rep){gain('reputation',w.rep);o.push(`+${w.rep} reputation`)}
     if(w.rp){S.rp+=w.rp;o.push(`${w.rp} research`)}if(w.st){gain(w.st[0],w.st[1]);o.push(`+${w.st[1]} ${w.st[0]}`)}
@@ -990,12 +1019,19 @@ const A={
     const e=t.power*R(60,90)/100,res=fight(e);t.power=Math.max(0,t.power-e*res.eLoss*1.3);
     if(res.win)say(`You strike ${t.type==='horde'?t.name:t.name+'\'s rebels'} a heavy blow.`,'g');else say(`Your attack on ${t.type==='horde'?t.name:t.name+'\'s rebels'} is thrown back.`,'b');
     if(t.power<t.p0*.25){S.threats.splice(i,1);threatWon(t)}},
-  integ(id){const r=S.rivals[id];if(!dip()||!r.vassal||r.integ>0)return;const w=integWhy(r);if(w)return toast(w,'b');if(!use(20))return;const c=integCost(r);S.gold-=c;spend('Integration',c);
-    r.integ=tech('statecraft')?6:12;r.rel=Math.min(100,r.rel+5);say(`📜 You begin integrating ${r.name} into your realm. It will take ${r.integ} weeks. Keep relations above 0.`,'k')},
-  fund(id){const r=S.rivals[id];if(!dip()||!(r.ally||r.vassal)||r.war)return;const c=fundCost(r);if(!need(10,c))return;spend('Funding allies',c);
+  integ(id,t){t=t==='member'?'member':'annex';const r=S.rivals[id];if(!dip()||!r.vassal||r.integ>0)return;const w=integWhy(r);if(w)return toast(w,'b');const c=integCost(r,t);if(S.gold<c)return toast(`Needs ${fmt(c)} gold.`,'b');if(!use(20))return;S.gold-=c;spend('Integration',c);r.integType=t;
+    r.integ=t==='member'?(tech('statecraft')?4:8):(tech('statecraft')?6:12);r.rel=Math.min(100,r.rel+5);say(`📜 You begin ${t==='member'?'bringing '+r.name+' into your kingdom':'annexing '+r.name+' into your nation'}. It will take ${r.integ} weeks. Keep relations above 0.`,'k')},
+  fund(id){const r=S.rivals[id];if(!dip()||!r.member)return toast('Only realms that are part of your kingdom can be funded.','b');const c=fundCost(r);if(!need(10,c))return;spend('Funding allies',c);
     r.power+=c*.15;r.rel=Math.min(100,r.rel+15);
-    if(Math.random()<.65){const p=R(400,1000)+Math.round(c*.1);r.terr++;r.pop+=p;say(`💰 With your gold, ${r.name} expands into new lands. They now hold ${r.terr} territories.${r.vassal?' Your tribute grows.':''}`,'k')}
-    else say(`💰 ${r.name} uses your gold to strengthen its army. Relations +15.`,'g')},
+    if(Math.random()<.65){const p=R(400,1000)+Math.round(c*.1);r.terr++;r.pop+=p;say(`💰 With your gold, ${r.name} expands into new lands. It now holds ${r.terr} territories, and your kingdom grows with it.`,'k')}
+    else say(`💰 ${r.name} uses your gold to strengthen its army.`,'g')},
+  nbuy(id,k){const r=S.rivals[id];if(!dip()||!canNTrade(r))return toast('They will only trade with you on friendly terms (relations 10+).','b');const e=RES.find(x=>x[0]===k),m=UI.mq||1,q=e[3]*m,c=Math.ceil(price(k)*q*(1-nDisc(r,k))*buyM());
+    if(!pay(c))return;S.res[k]+=q;spend('Foreign trade',c);if(!r.member)r.rel=Math.min(100,r.rel+.5);toast(`Bought ${fmt(q)} ${e[2].toLowerCase()} from ${r.name} for ${fmt(c)} gold.`,'g')},
+  rename(id){const r=S.rivals[id];if(!r||!r.member)return;const el=$('rn'+id),n=cleanName(el&&el.value);if(n.length<2)return toast('Enter a name of at least 2 letters.','b');
+    if(S.rivals.some(x=>x!==r&&x.name===n)||n===S.home)return toast('Another realm already has that name.','b');const o=r.name;r.name=n;say(`📜 ${o} is renamed ${n}.`,'g')},
+  renameHome(){const el=$('rnHome'),n=cleanName(el&&el.value);if(n.length<2)return toast('Enter a name of at least 2 letters.','b');if(S.rivals.some(x=>x.name===n))return toast('Another realm already has that name.','b');
+    const o=S.home;S.home=n;say(`📜 ${o} is renamed ${n}.`,'g')},
+  absorb(id){const r=S.rivals[id];if(!r||!r.member)return;const c=Math.round(integCost(r)*.5);if(!need(15,c))return;spend('Integration',c);integrate(r)},
   claim(){const i=S.rank+1;if(!canClaim(i))return toast('You do not meet the requirements yet.','b');S.gold-=RANKS[i].cost||0;S.rank=i;S.maxRank=Math.max(S.maxRank,i);gain('legitimacy',10);gain('reputation',5);say(`👑 You are proclaimed ${esc(rulerTitle())}!`,'k')},
   court(){if(!use(20))return;const l=R(1,3);gain('legitimacy',l);S.stability=C(S.stability+2);gain('diplomacy',.5);gain('intrigue',.3);say(`You hold court and hear petitions. +${l} legitimacy.`,'g')},
   feast(){const c=Math.max(30,S.rank*30);if(!need(15,c))return;S.happy=C(S.happy+8);gain('reputation',1);gain('charisma',.5);S.res.food=Math.max(0,S.res.food-Math.round(S.pop*.05));say('A grand feast lifts the spirits of your people.','g')},
@@ -1048,7 +1084,7 @@ const A={
     else{r.rel-=25;say(`${r.name} scoffs at your demand.`,'b');if(r.trait==='Aggressive'&&Math.random()<.4)startWar(r,false)}},
   spy(id){const r=S.rivals[id];if(!dip()||!need(15,30))return;if(R(0,100)<st().intrigue+35+(bgIs('Orphan')?20:0)){r.spy=13;gain('intrigue',1);say(`Your spies infiltrate ${r.name}. Their true strength is revealed for 13 weeks.`,'g')}else{r.rel-=15;say('Your spy was caught and hanged.','b')}},
   sabotage(id){const r=S.rivals[id];if(!dip()||r.spy<=0)return;if(!need(20,80))return;if(R(0,100)<st().intrigue+20+(bgIs('Orphan')?20:0)){r.power*=.88;say(`Saboteurs burn ${r.name}'s armories. Their army weakens.`,'g')}else{r.rel-=30;say('Your saboteurs were exposed!','b');if(Math.random()<.3)startWar(r,false)}},
-  war(id){const r=S.rivals[id];if(!dip()||r.war)return;if(!use(20))return;gain('legitimacy',r.ally||r.vassal||r.rel>20?-10:-3);if(r.ally)gain('reputation',-8);startWar(r,true);toast(`⚔️ War declared on ${r.name}!`,'k')},
+  war(id){const r=S.rivals[id];if(!dip()||r.war||r.member)return;if(!use(20))return;gain('legitimacy',r.ally||r.vassal||r.rel>20?-10:-3);if(r.ally)gain('reputation',-8);startWar(r,true);toast(`⚔️ War declared on ${r.name}!`,'k')},
   breakAlly(id){const r=S.rivals[id];r.ally=false;r.rel-=25;gain('legitimacy',-3);say(`You break your alliance with ${r.name}.`,'b')},
   release(id){const r=S.rivals[id];r.vassal=false;r.rel=Math.min(100,r.rel+40);say(`You release ${r.name} from vassalage.`,'g')},
   marryKid(id){const r=S.rivals[id],k=S.kids.find(k=>k.alive&&k.age>=16&&!k.spouse);if(!dip()||!k||r.war)return;if(!use(10))return;
@@ -1069,7 +1105,8 @@ const A={
   educate(i){const k=S.kids[i],c=20*(S.rank+1);if(!k||!k.alive||k.age>=18)return;if(!need(10,c))return;const m=(lvl('university')?1.5:1)*(cnt('library')?1.5:1)*(S.edicts.schools?1.25:1);
     const a=pick(SKILLS),b=pick(SKILLS);k.st[a]=C(k.st[a]+Math.round(R(2,5)*m));k.st[b]=C(k.st[b]+Math.round(R(2,5)*m));say(`Tutors improve ${k.name}'s ${a} and ${b}.`,'g')}
 };
-function act(n,...a){if(!S||S.over||!A[n])return;A[n](...a);checkDeath();rankRewards();save();render();showPending()}
+const FOREIGN=['gift','ally','trade','tribute','spy','sabotage','war','buyTerr','rebels','marryKid','breakTrade','breakAlly','release','battle','siege','peace','integ'];
+function act(n,...a){if(!S||S.over||!A[n])return;if(FOREIGN.includes(n)&&S.rivals[a[0]]&&(S.rivals[a[0]].member||!S.rivals[a[0]].alive))return;A[n](...a);checkDeath();rankRewards();ageCheck();save();render();showPending()}
 
 /* ---------- main render ---------- */
 function bar(label,v,cls){return `<div class="bar"><div class="bl"><span>${label}</span><b>${Math.round(v)}%</b></div><div class="tr"><i class="${cls}" style="width:${C(v)}%"></i></div></div>`}
@@ -1092,7 +1129,7 @@ function render(){
   for(const e of ents){const k=e.y+'-'+e.w;if(k!==key){key=k;h+=`<div class="wkh">YEAR ${e.y} · WEEK ${e.w}</div>`}h+=`<div class="ent ${e.c}">${e.t}</div>`}
   $('chron').innerHTML=h;
   const wars=S.rivals.some(r=>r.alive&&r.war);
-  const gReady=AMB.some(ambReady),rReady=TECH.some(t=>!tech(t.id)&&S.rank>=t.rank&&S.rp>=t.c);
+  const gReady=AMB.some(ambReady),rReady=TECH.some(t=>!tech(t.id)&&!techLock(t)&&S.rp>=t.c);
   $('cats').innerHTML=CATS.map(([k,i,n])=>`<button class="cat" onclick="openTab('${k}')"><i>${i}</i>${n}${(k==='goals'&&gReady)||(k==='research'&&rReady)?'<span class="dot y"></span>':''}${(k==='military'&&(wars||S.threats.length))?'<span class="dot"></span>':''}${(k==='kingdom'&&canClaim(nx))?'<span class="dot y"></span>':''}</button>`).join('');
   $('adv').disabled=$('adv4').disabled=S.over;
   $('adv').textContent=S.over?'Your dynasty has ended':`+ Advance Week${S.energy>0?` · ⚡${S.energy} left`:''}`;
@@ -1103,7 +1140,7 @@ function nextHint(){const q=reqs(S.rank+1).find(q=>!q.ok);if(S.rank===0&&!S.land
 function advance(n){
   if(!S||S.over)return;if(S.pending.length)return showPending();
   const g0=S.gold;let i=0;
-  for(;i<n;i++){week();checkDeath();rankRewards();if(S.over||S.pending.length)break}
+  for(;i<n;i++){week();checkDeath();rankRewards();ageCheck();if(S.over||S.pending.length)break}
   save();render();toast(`Week ${S.week} · ${sg(S.gold-g0)} gold`,S.gold>=g0?'g':'b');window.scrollTo({top:0,behavior:'smooth'});showPending()
 }
 
@@ -1137,6 +1174,7 @@ kingdom(){
     h+='</div>'+note('Recruit followers and earn gold in Activities. Once you found a settlement, the Kingdom, Build and Military menus open up.');return h}
   h+=sec('Realm')+`<div class="g3">${mini('Population',fmt(S.pop))}${mini('Capacity',fmt(popCap()))}${mini('Territories',S.terr)}</div><div class="card" style="margin-top:8px"><div class="bars2">`+
     bar('Happiness',S.happy,'c-p')+bar('Stability',S.stability,'c-s')+bar('Legitimacy',st().legitimacy,'c-l')+bar('Dread',st().dread,'c-n')+'</div></div>';
+  h+=`<div class="row" style="margin-top:8px"><div class="ico">✏️</div><div class="info"><div class="nm">Rename ${S.home}</div><input class="rn" id="rnHome" maxlength="24" placeholder="${S.home}" autocomplete="off"></div><button class="buy" onclick="act('renameHome')">Rename</button></div>`;
   if(S.pop>=popCap()*.95)h+=note('Your population is at capacity. Build housing or conquer land to grow.');
   h+=sec('Rule')+'<div class="list">'+
     row('🏛️','Hold court','+legitimacy, +stability',en(20),"act('court')",S.energy<20)+
@@ -1197,6 +1235,14 @@ diplomacy(){
       ${r.vassal?`<div class="card" style="margin-top:8px"><div class="ds" style="margin-bottom:4px">What your vassal gives you each week</div>${kv('Gold tribute',fmt(r.pop*.05*(r.rel>-30?1:.5)*(tech('statecraft')?1.5:1))+' G')}${kv('Food · wood · stone · iron',[r.pop*.02,r.pop/1500,r.pop/1500,r.pop/3000].map(x=>fmt(x*(r.rel>-30?1:.5))).join(' · '))}${kv('Levies in your battles','+'+fmt(r.power*.25*(r.rel>-30?1:.4)))}${r.rel<=-30?kv('Loyalty','<span class="bad">Resentful: half benefits, may rebel</span>'):''}</div>`:''}
       <div class="g2" style="margin-top:8px">${mini('Relations',Math.round(r.rel))}${mini('Army strength',estPow(r))}${mini('Territories',r.terr)}${mini('Population',fmt(r.pop))}</div>`;
     if(S.rank<3)return h+note('Foreign courts will not treat with you until you hold the rank of Baron.');
+    if(r.member){const ac=Math.round(integCost(r)*.5);
+      h+=`<div class="card" style="margin-top:8px"><div class="ds" style="margin-bottom:4px">What this realm gives your kingdom each week</div>${kv('Kingdom taxes',fmt(memberInc(r))+' G')}${kv('Food · wood · stone · iron',[r.pop*.02,r.pop/1500,r.pop/1500,r.pop/3000].map(x=>fmt(x*1.5)).join(' · '))}${kv('Troops in your battles','+'+fmt(r.power*.6))}${kv('Counts toward your titles',fmt(r.pop)+' people · '+r.terr+' territories')}</div>`;
+      h+=sec('Govern')+'<div class="list">'+row('💰','Fund expansion',`${fmt(fundCost(r))} gold · stronger army, likely gains a territory and more people`,en(10),`act('fund',${r.id})`,S.energy<10||S.gold<fundCost(r))+
+        `<div class="row"><div class="ico">✏️</div><div class="info"><div class="nm">Rename this realm</div><input class="rn" id="rn${r.id}" maxlength="24" placeholder="${r.name}" autocomplete="off"></div><button class="buy" onclick="act('rename',${r.id})">Rename</button></div>`+
+        row('🏰','Absorb completely',`${fmt(ac)} gold · it stops being a separate realm; its lands, people, treasury and part of its army merge into your own`,en(15),`act('absorb',${r.id})`,S.energy<15||S.gold<ac)+'</div>';
+      return h+(()=>{if(!canNTrade(r))return sec('Trade')+note('They will only sell to you once relations reach 10, or if they are your vassal or ally.');const mq=UI.mq||1;
+      return sec(`Trade with ${r.name} · their specialty: ${specOf(r)}`)+`<div class="seg" style="margin-bottom:6px">${[1,10,50].map(v=>`<button class="${mq===v?'on':''}" onclick="act('setq','mq',${v})">×${v}</button>`).join('')}</div><div class="list">`+
+      RES.map(([k,i,n,lot])=>{const q=lot*mq,d=nDisc(r,k),c=Math.ceil(price(k)*q*(1-d)*buyM()),mk=Math.ceil(price(k)*q*buyM());return row(i,n+(specOf(r)===k?'<span class="ct">★ specialty</span>':''),`${fmt(q)} for ${fmt(c)} g · market ${fmt(mk)} g · <span class="good">${Math.round(d*100)}% off</span>`,`Buy ${fmt(c)}`,`act('nbuy',${r.id},'${k}')`,S.gold<c)}).join('')+'</div>'})()}
     h+=sec('Actions')+'<div class="list">';
     if(r.war)h+=note('You are at war. Fight battles, lay sieges, or sue for peace from the Military menu.');
     else{
@@ -1209,14 +1255,18 @@ diplomacy(){
       if(!r.vassal&&r.terr>=2)h+=row('📜','Buy a province',`${fmt(terrPrice(r))} gold · needs relations 30 · peaceful +1 territory`,en(20),`act('buyTerr',${r.id})`,S.energy<20||r.rel<30||S.gold<terrPrice(r));
       if(!r.vassal)h+=row('🔥','Fund rebels','3,000 gold · weakens them, may free a province to claim',en(20),`act('rebels',${r.id})`,S.energy<20||S.gold<3000);
       if(!r.vassal)h+=row('👑','Demand vassalage','Works only if you vastly outmatch them',en(10),`act('tribute',${r.id})`,S.energy<10);
-      if(r.ally||r.vassal)h+=row('💰','Fund expansion',`${fmt(fundCost(r))} gold · +army, +15 relations, likely gains a territory`,en(10),`act('fund',${r.id})`,S.energy<10||S.gold<fundCost(r));
-      if(r.vassal)h+=r.integ>0?row('🏰','Integrating into your realm',`${r.integ} weeks left · fails if relations drop below 0`):row('🏰','Integrate into your realm',`${fmt(integCost(r))} gold · 12 weeks · their lands, people and part of their army become yours${integWhy(r)?`<br><span class="bad">${integWhy(r)}</span>`:''}`,en(20),`act('integ',${r.id})`,S.energy<20||!!integWhy(r));
+      if(r.vassal){const why=integWhy(r),wy=why?`<br><span class="bad">${why}</span>`:'';
+        if(r.integ>0)h+=row(r.integType==='member'?'👑':'🏰',r.integType==='member'?'Joining your kingdom':'Being annexed',`${r.integ} weeks left · fails if relations drop below 0`);
+        else{h+=row('🏰','Annex into your nation',`${fmt(integCost(r))} gold · ${tech('statecraft')?6:12} weeks · their lands, people, treasury and part of their army become yours outright${wy}`,en(20),`act('integ',${r.id},'annex')`,S.energy<20||!!why||S.gold<integCost(r));
+          h+=row('👑','Bring into your kingdom',`${fmt(integCost(r,'member'))} gold · ${tech('statecraft')?4:8} weeks · keeps its name and ruler, pays full taxes, never rebels, fights for you, and can be funded to expand. You can rename it.${wy}`,en(20),`act('integ',${r.id},'member')`,S.energy<20||!!why||S.gold<integCost(r,'member'))}}
       if(r.vassal&&!r.integ)h+=row('🕊️','Release vassal','They become independent','Release',`act('release',${r.id})`,false,'red');
     }
     h+=row('🕵️','Send spies','30 gold · reveal true army strength',en(15),`act('spy',${r.id})`,S.energy<15||S.gold<30);
     if(r.spy>0)h+=row('🔥','Sabotage','80 gold · weaken their army',en(20),`act('sabotage',${r.id})`,S.energy<20||S.gold<80);
     if(!r.war)h+=row('⚔️','Declare war',(r.ally||r.rel>20?'No just cause: −10 legitimacy':'−3 legitimacy')+` · they are ${cmp(r.power,myP)}`,en(20),`act('war',${r.id})`,S.energy<20,'red');
-    return h+'</div>'}
+    return h+'</div>'+(()=>{if(!canNTrade(r))return sec('Trade')+note('They will only sell to you once relations reach 10, or if they are your vassal or ally.');const mq=UI.mq||1;
+      return sec(`Trade with ${r.name} · their specialty: ${specOf(r)}`)+`<div class="seg" style="margin-bottom:6px">${[1,10,50].map(v=>`<button class="${mq===v?'on':''}" onclick="act('setq','mq',${v})">×${v}</button>`).join('')}</div><div class="list">`+
+      RES.map(([k,i,n,lot])=>{const q=lot*mq,d=nDisc(r,k),c=Math.ceil(price(k)*q*(1-d)*buyM()),mk=Math.ceil(price(k)*q*buyM());return row(i,n+(specOf(r)===k?'<span class="ct">★ specialty</span>':''),`${fmt(q)} for ${fmt(c)} g · market ${fmt(mk)} g · <span class="good">${Math.round(d*100)}% off</span>`,`Buy ${fmt(c)}`,`act('nbuy',${r.id},'${k}')`,S.gold<c)}).join('')+'</div>'})()}
   let h=S.rank<3?note('Foreign kings ignore commoners and minor lords. Reach the rank of Baron to open diplomacy.'):'';
   h+=sec('Realms of '+S.world)+'<div class="list">';
   S.rivals.filter(r=>r.alive).forEach(r=>{h+=`<button class="row" onclick="act('view',${r.id})"><div class="ico">🏰</div><div class="info"><div class="nm">${r.name}</div><div class="ds">${r.g==='F'?'Queen':'King'} ${r.ruler} · ${cmp(r.power,myP)} · rel ${Math.round(r.rel)}</div><div style="margin-top:5px">${chips(r)}</div></div><span class="mu">›</span></button>`});
@@ -1280,18 +1330,23 @@ activities(){
   return h+'</div>'+note('Energy refills to 100 each week. Any energy left when you advance is spent resting: +1 health per 10 energy.')}
 };
 TABS.research=function(){
-  const rpw=rpWeek();let h=`<div class="card hero" style="margin-top:10px"><div class="mu" style="font-size:13px">Research points</div><div class="big">${fmt(S.rp)}</div><div class="mu" style="font-size:13px">${S.settled?`+${rpw.toFixed(1)} per week from intelligence, universities, the great library and schools`:'Found a settlement to begin research'}</div></div>`;
-  h+=sec(`Innovations · ${techCount()} / ${TECH.length}`)+'<div class="list">';
-  for(const t of TECH){const done=tech(t.id),lock=S.rank<t.rank;h+=row(t.ico,t.n+(done?'<span class="ct">✓ Known</span>':''),lock?`🔒 ${RANKS[t.rank].n} · ${t.d}`:t.d+(done?'':` · ${t.c} RP`),done||lock?'':'Research',`act('research','${t.id}')`,S.rp<t.c)}
-  return h+'</div>'+note('Raise intelligence, build universities and the Great library, and proclaim Free schools to research faster. Goals also award research points.')};
+  const rpw=rpWeek(),ag=S.age||0,nx=AGES[ag+1];
+  let h=`<div class="card hero" style="margin-top:10px"><div class="mu" style="font-size:13px">${AGES[ag].ico} ${AGES[ag].n}</div><div class="big">${fmt(S.rp)} RP</div><div class="mu" style="font-size:13px">${S.settled?`+${rpw.toFixed(1)} research per week`:'Found a settlement to begin research'}</div></div>`;
+  if(nx){const n=nx.need,it=[[`Rank: ${RANKS[n.rank].n}`,S.rank>=n.rank],[`${n.tech} innovations (${techCount()})`,techCount()>=n.tech]];if(n.year)it.push([`Year ${n.year} (now ${S.year})`,S.year>=n.year]);
+    h+=`<div class="card" style="margin-top:8px"><div class="nm">Next era: ${nx.ico} ${nx.n}</div><div class="ds">${nx.d}</div><div class="ds" style="margin-top:4px">${it.map(([t,ok])=>`<span class="${ok?'good':''}">${ok?'✓':'○'} ${t}</span>`).join(' · ')}</div></div>`}
+  for(let a=0;a<AGES.length;a++){const list=TECH.filter(t=>(t.age||0)===a);if(!list.length)continue;
+    h+=sec(`${AGES[a].ico} ${AGES[a].n} · ${list.filter(t=>tech(t.id)).length}/${list.length}`)+'<div class="list">';
+    for(const t of list){const done=tech(t.id),lk=techLock(t);h+=row(t.ico,t.n+(done?'<span class="ct">✓ Known</span>':''),lk&&!done?`${lk} · ${t.d}`:t.d+(done?'':` · ${t.c} RP`),done||lk?'':'Research',`act('research','${t.id}')`,S.rp<t.c)}
+    h+='</div>'}
+  return h+note('Raise intelligence, build universities and the Great library, and proclaim Free schools to research faster. Ages advance with your rank, your innovations and the passing years.')};
 TABS.goals=function(){const ph=phase();let h=`<div class="card hero" style="margin-top:10px"><div class="mu" style="font-size:13px">Your story</div><div class="big" style="font-size:26px">${PHASE[ph]}</div><div class="mu" style="font-size:13px">${AMB.filter(a=>S.goals[a.id]).length} of ${AMB.length} ambitions fulfilled</div></div>`;
   for(let p=0;p<3;p++){const list=AMB.filter(a=>a.ph===p);h+=sec(`${PHASE[p]} · ${list.filter(a=>S.goals[a.id]).length}/${list.length}`)+'<div class="list">';
     for(const a of list){const[c,n]=a.p(),done=S.goals[a.id],ready=ambReady(a),w=a.rw,rw=[w.g?fmt(w.g)+' gold':'',w.leg?`+${w.leg} legitimacy`:'',w.rep?`+${w.rep} rep`:'',w.rp?`${w.rp} research`:'',w.st?`+${w.st[1]} ${w.st[0]}`:''].filter(Boolean).join(', ');
       h+=`<div class="row" style="${done?'opacity:.55':''}"><div class="ico">${done?'✅':ready?'🎁':'🎯'}</div><div class="info"><div class="nm">${a.n}</div><div class="ds">${a.d} · ${rw}</div>${done?'':`<div class="tr" style="margin-top:6px"><i class="${ready?'c-p':'c-l'}" style="width:${C(c/n*100)}%"></i></div>`}</div>${ready?`<button class="buy" onclick="act('goal','${a.id}')">Claim</button>`:''}</div>`}
     h+='</div>'}
   return h};
-function chips(r){return (r.young?'<span class="chip tr">New</span>':'')+(r.war?'<span class="chip war">At war</span>':'')+(r.ally?'<span class="chip ally">Ally</span>':'')+(r.vassal?'<span class="chip vas">Vassal</span>':'')+(r.trade?'<span class="chip tr">Trade</span>':'')+(!r.war&&!r.ally&&!r.vassal&&!r.trade?`<span class="chip">${r.trait}</span>`:'')}
-function estPow(r){return (r.spy>0||(S.council&&S.council.spymaster>=2))?fmt(r.power):'~'+fmt(Math.round(r.power*(1+r.fz)/50)*50)}
+function chips(r){return (r.member?'<span class="chip vas">Your kingdom</span>':'')+(r.young&&!r.member?'<span class="chip tr">New</span>':'')+(r.war?'<span class="chip war">At war</span>':'')+(r.ally?'<span class="chip ally">Ally</span>':'')+(r.vassal?'<span class="chip vas">Vassal</span>':'')+(r.trade?'<span class="chip tr">Trade</span>':'')+(!r.war&&!r.ally&&!r.vassal&&!r.trade?`<span class="chip">${r.trait}</span>`:'')}
+function estPow(r){return (r.member||r.spy>0||(S.council&&S.council.spymaster>=2))?fmt(r.power):'~'+fmt(Math.round(r.power*(1+r.fz)/50)*50)}
 function cmp(p,m){const x=p/Math.max(1,m);return x<.6?'much weaker':x<.9?'weaker':x<1.15?'evenly matched':x<1.8?'stronger':'far stronger'}
 
 /* ---------- save slots & codes ---------- */
