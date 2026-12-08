@@ -64,11 +64,11 @@ button{cursor:pointer}
     <label>First name<input id="fName" maxlength="20" placeholder="Random if empty" autocomplete="off"></label>
     <label>Family name<input id="fFam" maxlength="20" placeholder="Random if empty" autocomplete="off"></label>
     <div class="fl">Gender</div><div class="seg" id="fGen"></div>
-    <div class="fl">Background</div><div class="bgs" id="fBg"></div>
+    <div class="fl">Background</div><div class="bgs" id="fBg"></div><div id="bgPerks" class="note" style="margin:0;border-style:solid;color:var(--tx);line-height:1.5"></div>
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · 100 gold · no land, soldiers, reputation or followers<br><span style="opacity:.55">Version 1.2</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 1.3</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -265,12 +265,21 @@ const SEASONS=['Spring','Summer','Autumn','Winter'],SICO=['🌱','☀️','🍂'
 const STATS=[['health','Health'],['leadership','Leadership'],['intelligence','Intelligence'],['charisma','Charisma'],['combat','Combat'],['strategy','Strategy'],['stewardship','Stewardship'],['diplomacy','Diplomacy'],['intrigue','Intrigue'],['reputation','Reputation'],['legitimacy','Legitimacy'],['dread','Dread'],['fertility','Fertility']];
 const SKILLS=['leadership','intelligence','charisma','combat','strategy','stewardship','diplomacy','intrigue'];
 const BG={
-  Peasant:{ico:'🧑‍🌾',d:'Hardy and likeable. +health, +charisma',s:{health:8,charisma:6}},
-  Farmer:{ico:'🌾',d:'Knows the land. Farm work pays 30% more',s:{stewardship:8,health:4}},
-  Merchant:{ico:'💰',d:'Shrewd. Trading pays far better',s:{stewardship:6,diplomacy:6}},
-  Orphan:{ico:'🗝️',d:'Street-smart. Luckier exploring, +intrigue',s:{intrigue:12,combat:4}},
-  Blacksmith:{ico:'🔨',d:'Strong arms. Mining pays more, +combat',s:{combat:8,health:5}}
+  Peasant:{ico:'🧑‍🌾',d:'Humble, hardy and loved by common folk',s:{health:15,charisma:14,leadership:6},gold:100,fol:3,food:30,
+    perks:['Starts with 3 loyal followers','Recruiting brings in extra followers and settlers','+6 happiness in your realm, forever','Your people eat 10% less food']},
+  Farmer:{ico:'🌾',d:'Knows the land and the seasons',s:{stewardship:14,health:10,intelligence:4},gold:100,food:80,livestock:3,
+    perks:['Starts with 80 food and 3 livestock','Farm work pays 60% more','All farms produce 25% more food','Your settlement starts with 3 farms']},
+  Merchant:{ico:'💰',d:'A sharp eye for coin and deals',s:{stewardship:12,diplomacy:12,charisma:8},gold:300,food:20,
+    perks:['Starts with 300 gold instead of 100','Trading goods pays double','Buy 15% cheaper and sell for more at market','Trade income +25%']},
+  Orphan:{ico:'🗝️',d:'Raised on the streets, owes nobody',s:{intrigue:18,combat:10,charisma:4},gold:100,fol:2,food:20,
+    perks:['Starts with 2 street-gang followers','Much luckier when exploring','+12% success on every quest','Spies, sabotage and rebel plots succeed far more']},
+  Blacksmith:{ico:'🔨',d:'Strong arms and a forge of your own',s:{combat:14,health:10,strategy:4},gold:120,food:20,gear:['dagger','chain'],
+    perks:['Starts with a steel dagger and chainmail','Mining pays 60% more','Armies get +15 equipment quality','Heavy troops, knights, siege and cannons cost 20% less','Your settlement starts with a blacksmith']}
 };
+function bgIs(b){return S&&S.bg===b}
+function uCostG(k){return Math.round(UNITS[k].cost*(bgIs('Blacksmith')&&['heavy','knights','siege','cannon'].includes(k)?.8:1))}
+function buyM(){return bgIs('Merchant')?.85:1}
+function sellM(){return bgIs('Merchant')?.95:.8}
 const DIFF={
   Easy:{inc:1.3,enemy:0.7,ev:0.8,grow:.6,rise:.04,scale:.4,tgt:.6,cr:.01,d:'Generous income, weaker enemies.'},
   Normal:{inc:1,enemy:1,ev:1,grow:1,rise:.07,scale:.6,tgt:.85,cr:.02,d:'The intended experience.'},
@@ -490,7 +499,7 @@ function refreshQuests(){const pool=QUESTS.filter(q=>!q.settled||S.settled),used
   while(S.quests.length<3&&used.size<pool.length){const i=R(0,pool.length-1);if(used.has(i))continue;used.add(i);const q=pool[i],sc=1+S.rank*.5;
     S.quests.push({i:QUESTS.indexOf(q),n:q.n.replace('{p}',pick(LANDN)),df:Math.round(q.df*(1+S.rank*.15)),sc})}
   S.questWk=nowWk()+4}
-function questOdds(q){const Q=QUESTS[q.i];return clamp(Math.round(50+(st()[Q.k]-q.df)*1.5+(S.gear.horse?10:0)),10,95)}
+function questOdds(q){const Q=QUESTS[q.i];return clamp(Math.round(50+(st()[Q.k]-q.df)*1.5+(S.gear.horse?10:0)+(bgIs('Orphan')?12:0)),10,95)}
 function ambReady(a){const[c,n]=a.p();return !S.goals[a.id]&&c>=n}
 function phase(){const done=AMB.filter(a=>S.goals[a.id]);return S.rank>=5?2:S.rank>=3?1:0}
 function riseRealm(){
@@ -514,6 +523,7 @@ function mkPerson(g,age,pa,pb){const s={};for(const[k]of STATS){if(k==='reputati
 function renderCreate(){
   $('fGen').innerHTML=[['M','Male'],['F','Female'],['O','Other']].map(([k,t])=>`<button class="${CF.gen===k?'on':''}" onclick="CF.gen='${k}';renderCreate()">${t}</button>`).join('');
   $('fBg').innerHTML=Object.keys(BG).map(k=>`<button class="bgc ${CF.bg===k?'on':''}" onclick="CF.bg='${k}';renderCreate()"><span>${BG[k].ico}</span><b>${k}</b><small>${BG[k].d}</small></button>`).join('');
+  $('bgPerks').innerHTML=`<b>${BG[CF.bg].ico} ${CF.bg} perks</b>`+BG[CF.bg].perks.map(p=>`<div>• ${p}</div>`).join('')+`<div class="mu" style="margin-top:4px">Stats: ${Object.entries(BG[CF.bg].s).map(([k,v])=>'+'+v+' '+k).join(', ')}</div>`;
   $('fDiff').innerHTML=Object.keys(DIFF).map(k=>`<button class="${CF.diff===k?'on':''}" onclick="CF.diff='${k}';renderCreate()">${k}</button>`).join('');
   $('diffHint').textContent=DIFF[CF.diff].d;
   if(!CF.world)CF.world=genWorld();
@@ -526,15 +536,16 @@ function renderCreate(){
 function startGame(){
   const g=CF.gen,name=$('fName').value.trim()||pick(g==='F'?FEMALE:MALE),fam=$('fFam').value.trim()||pick(FAMS);
   const s={health:85,leadership:10,intelligence:R(10,25),charisma:R(10,25),combat:R(5,20),strategy:R(5,15),stewardship:R(5,20),diplomacy:R(5,15),intrigue:R(5,15),reputation:0,legitimacy:0,dread:0,fertility:R(40,80)};
-  const bs=BG[CF.bg].s;for(const k in bs)s[k]=C(s[k]+bs[k]);
+  const B=BG[CF.bg],bs=B.s;for(const k in bs)s[k]=C(s[k]+bs[k]);
   const w=CF.world;
   S={v:1,ruler:{name,gender:g,age:18,st:s,num:1},family:fam,bg:CF.bg,diff:CF.diff,world:w.name,home:w.home,
-    year:1,week:1,energy:100,gold:100,res:{food:20,wood:0,stone:0,iron:0,horses:0,livestock:0,luxury:0,medicine:1},
-    followers:0,land:false,settled:false,pop:0,happy:60,stability:50,tax:2,rank:0,maxRank:0,terr:0,
+    year:1,week:1,energy:100,gold:B.gold||100,res:{food:B.food||20,wood:0,stone:0,iron:0,horses:0,livestock:B.livestock||0,luxury:0,medicine:1},
+    followers:B.fol||0,land:false,settled:false,pop:0,happy:60,stability:50,tax:2,rank:0,maxRank:0,terr:0,
     b:{},queue:[],army:{militia:0,infantry:0,archers:0,heavy:0,cavalry:0,knights:0,siege:0},training:[],mercs:0,
     morale:60,exp:0,equip:25,fatigue:0,loyalty:70,rivals:w.rivals,lands:[],
     spouse:null,kids:[],siblings:[],gen:1,rulers:[],regnal:{[name]:1},annexed:0,peakPop:0,
     px:{food:1,wood:1,stone:1,iron:1,horses:1,livestock:1,luxury:1,medicine:1},report:null,spent:{},log:[],pending:[],loan:null,tryChild:false,over:false};
+  migrate();if(B.gear)B.gear.forEach(g=>{S.gear[g]=true;const G=GEAR.find(x=>x.id===g);if(G&&G.f)G.f()});
   for(let i=R(0,3);i>0;i--)S.siblings.push(mkPerson(Math.random()<.5?'M':'F',R(13,24)));
   log(`${esc(name)} ${esc(fam)}, aged 18, sets out into ${w.name} with 100 gold and nothing else.`,'k');
   log('Work, save, and gather followers. Buy land, then found a settlement of your own.');
@@ -562,7 +573,7 @@ function econ(){
   if(S.settled){
     const cs=S.council||{},ed=S.edicts||{},rd=cnt('roads')?1.15:1;
     inc['Citizen taxes']=S.pop*0.5*TAXES[S.tax].m*(0.7+s.stewardship/200)*d.inc*(1+.05*(cs.steward||0))*rd*(tech('admin')?1.1:1);
-    const tr=lvl('market')*60+(cnt('harbor')?400:0)+S.rivals.reduce((a,r)=>a+(r.alive&&r.trade?20+r.pop/150:0),0);if(tr)inc['Trade routes']=tr*d.inc*rd*(tech('banking')?1.25:1);
+    const tr=lvl('market')*60+(cnt('harbor')?400:0)+S.rivals.reduce((a,r)=>a+(r.alive&&r.trade?20+r.pop/150:0),0);if(tr)inc['Trade routes']=tr*d.inc*rd*(bgIs('Merchant')?1.25:1)*(tech('banking')?1.25:1);
     if(S.companies)inc['Trading companies']=S.companies*350;
     if(lvl('farm'))inc['Agriculture']=lvl('farm')*10*d.inc;
     if(lvl('mine'))inc['Mining']=lvl('mine')*80*d.inc;
@@ -580,8 +591,8 @@ function econ(){
   return {inc,exp};
 }
 function netWeekly(){const e=econ();let n=0;for(const k in e.inc)n+=e.inc[k];for(const k in e.exp)n-=e.exp[k];return n}
-function foodProd(){return lvl('farm')*30*(1+(tech('croprot')?.25:0)+(tech('plow')?.25:0))*SFOOD[seas()]*(1+st().stewardship/300)+S.res.livestock*1.5}
-function foodCons(){return ((S.edicts&&S.edicts.granaries)?.85:1)*(S.settled?S.pop*0.15:S.followers*0.25)+soldiers()*0.25+1+(S.spouse?0.5:0)+alive(S.kids).length*0.3}
+function foodProd(){return lvl('farm')*30*(1+(tech('croprot')?.25:0)+(tech('plow')?.25:0)+(bgIs('Farmer')?.25:0))*SFOOD[seas()]*(1+st().stewardship/300)+S.res.livestock*1.5}
+function foodCons(){return ((S.edicts&&S.edicts.granaries)?.85:1)*(bgIs('Peasant')?.9:1)*(S.settled?S.pop*0.15:S.followers*0.25)+soldiers()*0.25+1+(S.spouse?0.5:0)+alive(S.kids).length*0.3}
 
 /* ---------- combat ---------- */
 function loseFrac(f){for(const k in UNITS){const l=Math.round((S.army[k]||0)*f*(k==='siege'||k==='cannon'?.5:1)*(0.8+Math.random()*.4));S.army[k]=Math.max(0,S.army[k]-l)}S.mercs=Math.max(0,S.mercs-Math.round(S.mercs*f))}
@@ -642,7 +653,7 @@ function week(){
     S.pop=Math.max(5,S.pop-S.pop*0.0008*(lvl('hospital')?.5:1));
     const lux=Math.ceil(S.pop/150);let lb=0;if(S.res.luxury>=lux){S.res.luxury-=lux;lb=8}
     const wars=S.rivals.filter(r=>r.alive&&r.war).length;
-    const t=55+TAXES[S.tax].h+(S.res.food>0?5:-25)+lb+(s.legitimacy-40)/8-wars*6+lvl('hospital')*1.5+(S.b.palace?5:0)+Math.min(8,lvl('market'))+(cnt('cathedral')?6:0)+(cnt('colosseum')?8:0)+(S.edicts.festivals?6:0)+(S.edicts.schools?2:0);
+    const t=55+TAXES[S.tax].h+(S.res.food>0?5:-25)+lb+(s.legitimacy-40)/8-wars*6+lvl('hospital')*1.5+(S.b.palace?5:0)+Math.min(8,lvl('market'))+(cnt('cathedral')?6:0)+(cnt('colosseum')?8:0)+(S.edicts.festivals?6:0)+(bgIs('Peasant')?6:0)+(S.edicts.schools?2:0);
     S.happy+=(C(t)-S.happy)*0.1;
     S.stability+=(C(S.happy*.5+s.legitimacy*.35+s.dread*.15+(S.b.castle?8:0)+(cnt('cathedral')?4:0)+(S.edicts.watch?5:0)-wars*4)-S.stability)*0.08;
     s.legitimacy=C(s.legitimacy+(S.stability>55?.05:-.03)+(S.b.palace?S.b.palace.l*.08:0)+(S.b.castle?.04:0));
@@ -660,7 +671,7 @@ function week(){
   if(soldiers()>0){
     S.morale+=(C(40+s.leadership*.3+S.happy*.2+(S.council.marshal||0)*4+(cnt('roads')?3:0))-S.morale)*.15;S.fatigue=C(S.fatigue-(cnt('roads')?15:10));
     if(lvl('barracks')&&S.exp<60)S.exp=Math.min(60,S.exp+.4);
-    const need=Math.ceil(soldiers()/40),tgt=Math.min(100,25+lvl('blacksmith')*7);
+    const need=Math.ceil(soldiers()/40),tgt=Math.min(100,25+lvl('blacksmith')*7+(bgIs('Blacksmith')?15:0));
     if(S.res.iron>=need){S.res.iron-=need;S.equip+=(tgt-S.equip)*.1}else S.equip=Math.max(10,S.equip-.3);
     S.loyalty+=(C(50+s.leadership*.4)-S.loyalty)*.1;
   }
@@ -875,18 +886,18 @@ function showOver(){
 
 /* ---------- actions ---------- */
 const JOBS=[
-  {id:'farm',ico:'🌾',n:'Work on a farm',e:20,d:'~15 gold',run(){const g=Math.round(R(12,18)*(S.bg==='Farmer'||S.bg==='Peasant'?1.3:1));S.gold+=g;S.res.food+=2;gain('health',.3);gain('stewardship',.3);return [`You worked the fields and earned ${g} gold.`,'g']}},
+  {id:'farm',ico:'🌾',n:'Work on a farm',e:20,d:'~15 gold',run(){const g=Math.round(R(12,18)*(S.bg==='Farmer'?1.6:S.bg==='Peasant'?1.2:1));S.gold+=g;S.res.food+=2;gain('health',.3);gain('stewardship',.3);return [`You worked the fields and earned ${g} gold.`,'g']}},
   {id:'hunt',ico:'🦌',n:'Hunt wildlife',e:25,d:'Food and gold · some risk',run(){const f=R(5,14),g=R(0,10);S.res.food+=f;S.gold+=g;gain('combat',.5);if(S.gear.horse)S.res.food+=Math.round(f/2);if(Math.random()<.08*inj()){const h=R(4,12);st().health=C(st().health-h);return [`A boar gored you (−${h} health), but you brought home ${f} food.`,'b']}return [`You hunted ${f} food and sold pelts for ${g} gold.`,'g']}},
   {id:'fish',ico:'🎣',n:'Go fishing',e:20,d:'Food and a little gold',run(){const f=R(5,12),g=R(3,8);S.res.food+=f;S.gold+=g;return [`You caught ${f} food and sold the rest for ${g} gold.`,'g']}},
-  {id:'trade',ico:'⚖️',n:'Trade goods',e:15,d:'Invest 20 gold · variable profit',need:()=>S.gold>=20,run(){const m=S.bg==='Merchant'?1.6:1,p=Math.round((R(-15,30)+st().stewardship/8)*m);S.gold+=p;gain('stewardship',.6);gain('diplomacy',.3);return [p>=0?`Your trades turned a ${p} gold profit.`:`A bad deal cost you ${-p} gold.`,p>=0?'g':'b']}},
+  {id:'trade',ico:'⚖️',n:'Trade goods',e:15,d:'Invest 20 gold · variable profit',need:()=>S.gold>=20,run(){const m=S.bg==='Merchant'?2:1,p=Math.round((R(-15,30)+st().stewardship/8)*m);S.gold+=p;gain('stewardship',.6);gain('diplomacy',.3);return [p>=0?`Your trades turned a ${p} gold profit.`:`A bad deal cost you ${-p} gold.`,p>=0?'g':'b']}},
   {id:'carp',ico:'🪚',n:'Carpentry work',e:20,d:'Gold and wood',run(){const g=R(10,20),w=R(2,5);S.gold+=g;S.res.wood+=w;return [`You built fences for ${g} gold and kept ${w} wood.`,'g']}},
   {id:'guard',ico:'🛡️',n:'Stand guard',e:20,d:'Steady pay · combat',run(){const g=R(12,18);S.gold+=g;gain('combat',.5);gain('reputation',.3);return [`You stood guard for a merchant and earned ${g} gold.`,'g']}},
-  {id:'mine',ico:'⛏️',n:'Mine resources',e:30,d:'20–50 gold',run(){const g=Math.round(R(20,50)*(S.bg==='Blacksmith'?1.3:1));S.gold+=g;if(Math.random()<.3)S.res.stone+=R(2,6);gain('health',-.5);return [`Hard hours in the mine earned you ${g} gold.`,'g']}},
+  {id:'mine',ico:'⛏️',n:'Mine resources',e:30,d:'20–50 gold',run(){const g=Math.round(R(20,50)*(S.bg==='Blacksmith'?1.6:1));S.gold+=g;if(Math.random()<.3)S.res.stone+=R(2,6);gain('health',-.5);return [`Hard hours in the mine earned you ${g} gold.`,'g']}},
   {id:'merc',ico:'⚔️',n:'Mercenary contract',e:40,d:'30–150 gold · dangerous',run(){const s=st(),g=Math.round(R(30,150)*(1+S.followers*.03)*(S.gear.horse?1.2:1));gain('combat',1);gain('reputation',1);
     if(Math.random()<.01*(1-s.combat/100)){s.health=0;S.deathCause='was slain on a mercenary contract';return ['You fell in a skirmish.','b']}
     if(Math.random()<.25*(1-s.combat/110)*inj()){const h=R(6,18);s.health=C(s.health-h);S.gold+=Math.round(g/2);return [`The job went badly. You were wounded (−${h} health) and paid ${Math.round(g/2)} gold.`,'b']}
     S.gold+=g;return [`You completed a mercenary contract for ${g} gold.`,'g']}},
-  {id:'recruit',ico:'🫂',n:'Recruit followers',e:15,d:'Followers cost 1 gold/week',run(){const s=st(),n=Math.max(0,R(0,1)+Math.floor(s.charisma/30)+(s.reputation>20?1:0));gain('charisma',.5);
+  {id:'recruit',ico:'🫂',n:'Recruit followers',e:15,d:'Followers cost 1 gold/week',run(){const s=st(),n=(S.bg==='Peasant'?1:0)+Math.max(0,R(0,1)+Math.floor(s.charisma/30)+(s.reputation>20?1:0));gain('charisma',.5);
     if(S.settled){S.pop+=n*4;return [n?`You attract ${n*4} new settlers to ${S.home}.`:'Nobody is persuaded to settle.',n?'g':'']}
     if(S.followers>=30)return ['You cannot lead more followers without land of your own.',''];
     S.followers+=n;return [n?`${n} ${n>1?'people swear':'person swears'} to follow you.`:'Nobody is persuaded to follow you this week.',n?'g':'']}},
@@ -897,7 +908,7 @@ const JOBS=[
   {id:'rest',ico:'🛌',n:'Rest',e:0,d:'Spend your remaining energy to recover health'}
 ];
 function explore(){
-  const s=st(),luck=S.bg==='Orphan'?8:0,r=R(1,100)-luck;
+  const s=st(),luck=S.bg==='Orphan'?18:0,r=R(1,100)-luck;
   if(r<=14){if(!S.land){S.land=true;S.rank=Math.max(S.rank,1);S.maxRank=Math.max(S.maxRank,1);return ['You find an abandoned homestead in a hidden valley and claim it. You are now a Landowner!','k']}
     if(S.settled){S.lands.push(genLand());return ['You discover unclaimed land beyond your borders.','g']}}
   if(r<=30){const g=R(15,60);S.gold+=g;return [`You uncover a buried cache of ${g} gold.`,'g']}
@@ -926,7 +937,7 @@ const A={
     if(j.need&&!j.need())return toast('You cannot afford that.','b');if(!use(j.e))return;const r=j.run();if(r)say(r[0],r[1])},
   buyLand(){if(S.land)return;if(!pay(200))return;S.land=true;S.rank=Math.max(S.rank,1);S.maxRank=Math.max(S.maxRank,1);say('You purchase a small plot of land. You are now a Landowner.','k')},
   found(){if(!S.land||S.settled)return;if(S.followers<8)return toast('You need at least 8 followers.','b');if(!pay(100))return;
-    S.settled=true;S.terr=1;S.pop=12+S.followers*2;S.followers=0;S.b={farm:{c:1,l:1},housing:{c:1,l:1}};S.lands=[genLand(),genLand()];S.happy=65;S.stability=55;
+    S.settled=true;S.terr=1;S.pop=12+S.followers*2;S.followers=0;S.b={farm:{c:bgIs('Farmer')?3:1,l:1},housing:{c:1,l:1}};if(bgIs('Blacksmith'))S.b.blacksmith={c:1,l:1};S.lands=[genLand(),genLand()];S.happy=65;S.stability=55;
     say(`You found the village of ${S.home}. ${Math.round(S.pop)} settlers call it home.`,'k');
     if(S.pop>=25){S.rank=Math.max(S.rank,2);S.maxRank=Math.max(S.maxRank,2);log('Your people proclaim you their Village Chief.','k')}},
   council(k){const t=(S.council[k]||0)+1,c=CTIER[t];if(!c)return;if(S.rank<c.rank)return toast(`Tier ${t} needs the rank of ${RANKS[c.rank].n}.`,'b');if(!pay(c.cost))return;S.council[k]=t;spend('Royal council',c.cost);say(`${t===1?'You appoint':'You promote'} a ${['','capable','renowned','legendary'][t]} ${COUNCIL[k].n.toLowerCase()} to your council.`,'g')},
@@ -943,7 +954,7 @@ const A={
     if(R(0,100)<40+st().diplomacy/2+r.rel/3+(r.trait==='Greedy'?20:0)){S.gold-=c;spend('Land purchases',c);const p=Math.round(r.pop/r.terr);r.terr--;r.pop-=p;r.power*=.92;S.terr++;S.pop+=p;r.rel-=10;gain('reputation',2);say(`📜 ${r.name} sells you a province for ${fmt(c)} gold. +1 territory, +${fmt(p)} population.`,'k')}
     else{r.rel-=5;say(`${r.name} refuses to sell any of its land.`,'b')}},
   rebels(id){const r=S.rivals[id];if(!dip()||r.vassal)return;if(!need(20,3000))return;spend('Covert funds',3000);
-    if(R(0,100)<st().intrigue+30){r.power*=.85;let extra='';if(r.terr>=2&&Math.random()<.5){const p=Math.round(r.pop/r.terr);r.terr--;r.pop-=p;S.lands.push({name:pick(LANDN),kind:'Rebel province',ico:'🔥',pop:p,def:Math.round(r.power/(r.terr+1)*.4)});extra=' A province breaks away and is free for the taking.'}gain('intrigue',1);say(`🔥 Rebels funded by your gold rise up in ${r.name}.${extra}`,'k')}
+    if(R(0,100)<st().intrigue+30+(bgIs('Orphan')?20:0)){r.power*=.85;let extra='';if(r.terr>=2&&Math.random()<.5){const p=Math.round(r.pop/r.terr);r.terr--;r.pop-=p;S.lands.push({name:pick(LANDN),kind:'Rebel province',ico:'🔥',pop:p,def:Math.round(r.power/(r.terr+1)*.4)});extra=' A province breaks away and is free for the taking.'}gain('intrigue',1);say(`🔥 Rebels funded by your gold rise up in ${r.name}.${extra}`,'k')}
     else{r.rel-=40;say(`Your agents are caught funding rebels in ${r.name}!`,'b');if(Math.random()<.4&&!r.war)startWar(r,false)}},
   quest(i){const q=S.quests[i];if(!q)return;const Q=QUESTS[q.i];if(!use(Q.e))return;S.quests.splice(i,1);
     if(R(1,100)<=questOdds(q)){const r=Q.r,sc=q.sc,out=[];S.stats.quests++;gain(Q.k,1);
@@ -984,15 +995,15 @@ const A={
   borrow(){if(S.loan)return;const a=300*(S.rank+1);S.gold+=a;S.loan={amt:a,pay:Math.ceil(a*1.25/26),left:26};say(`You borrow ${fmt(a)} gold from moneylenders.`,'k')},
   repay(){if(!S.loan)return;if(!pay(S.loan.pay*S.loan.left))return;S.loan=null;say('You repay your debt in full.','g')},
   setq(w,v){UI[w]=v},
-  buy(k){const e=RES.find(x=>x[0]===k),m=UI.mq||1,q=e[3]*m,c=Math.ceil(price(k)*q);if(!pay(c))return;S.res[k]+=q;S.px[k]=Math.min(2,S.px[k]*(1+.03*Math.sqrt(m)));spend('Market purchases',c);toast(`Bought ${fmt(q)} ${e[2].toLowerCase()} for ${fmt(c)} gold.`,'g')},
-  sell(k){const e=RES.find(x=>x[0]===k),m=Math.min(UI.mq||1,Math.floor(S.res[k]/e[3]));if(m<1)return toast('Not enough to sell.','b');const q=e[3]*m,g=Math.floor(price(k)*q*.8);S.res[k]-=q;S.gold+=g;S.px[k]=Math.max(.5,S.px[k]*(1-.03*Math.sqrt(m)));toast(`Sold ${fmt(q)} ${e[2].toLowerCase()} for ${fmt(g)} gold.`,'g')},
+  buy(k){const e=RES.find(x=>x[0]===k),m=UI.mq||1,q=e[3]*m,c=Math.ceil(price(k)*q*buyM());if(!pay(c))return;S.res[k]+=q;S.px[k]=Math.min(2,S.px[k]*(1+.03*Math.sqrt(m)));spend('Market purchases',c);toast(`Bought ${fmt(q)} ${e[2].toLowerCase()} for ${fmt(c)} gold.`,'g')},
+  sell(k){const e=RES.find(x=>x[0]===k),m=Math.min(UI.mq||1,Math.floor(S.res[k]/e[3]));if(m<1)return toast('Not enough to sell.','b');const q=e[3]*m,g=Math.floor(price(k)*q*sellM());S.res[k]-=q;S.gold+=g;S.px[k]=Math.max(.5,S.px[k]*(1-.03*Math.sqrt(m)));toast(`Sold ${fmt(q)} ${e[2].toLowerCase()} for ${fmt(g)} gold.`,'g')},
   recruit(k,n){const u=UNITS[k];if(!u.ok())return;
-    {let mx=Math.floor(S.gold/u.cost);mx=Math.min(mx,Math.floor((S.pop-10)/(u.crew||1)));if(k!=='militia')mx=Math.min(mx,trainCap()-inTraining());for(const r of ['iron','horses','wood'])if(u[r])mx=Math.min(mx,Math.floor(S.res[r]/u[r]));
+    {let mx=Math.floor(S.gold/uCostG(k));mx=Math.min(mx,Math.floor((S.pop-10)/(u.crew||1)));if(k!=='militia')mx=Math.min(mx,trainCap()-inTraining());for(const r of ['iron','horses','wood'])if(u[r])mx=Math.min(mx,Math.floor(S.res[r]/u[r]));
      if(mx>=1&&mx<n){toast(`Only ${mx} could be recruited right now.`,'k');n=mx}}const crew=(u.crew||1)*n;
     if(S.pop-crew<10)return toast('Not enough citizens to recruit.','b');
     if(k!=='militia'&&inTraining()+n>trainCap())return toast(`Your barracks can train ${trainCap()} at a time.`,'b');
     for(const r of ['iron','horses','wood'])if(u[r]&&S.res[r]<u[r]*n)return toast(`Needs ${u[r]*n} ${r}.`,'b');
-    const c=u.cost*n;if(!pay(c))return;for(const r of ['iron','horses','wood'])if(u[r])S.res[r]-=u[r]*n;
+    const c=uCostG(k)*n;if(!pay(c))return;for(const r of ['iron','horses','wood'])if(u[r])S.res[r]-=u[r]*n;
     S.pop-=crew;S.training.push({k,n,w:u.wk});spend('Recruitment',c);say(`${n} ${u.n.toLowerCase()} begin training (${u.wk} wk).`,'g')},
   disband(k){const u=UNITS[k],n=Math.min((k==='siege'||k==='cannon')?Math.max(1,(UI.rq||5)/5):(UI.rq||5),S.army[k]);if(!n)return;S.army[k]-=n;S.pop+=n*(u.crew||1);toast(`Disbanded ${n} ${u.n.toLowerCase()}.`)},
   drill(){if(!soldiers())return toast('You have no soldiers.','b');if(!use(15))return;S.exp=Math.min(100,S.exp+3);S.fatigue=C(S.fatigue+8);gain('leadership',.3);say('Your troops drill hard. Experience +3.','g')},
@@ -1023,8 +1034,8 @@ const A={
   tribute(id){const r=S.rivals[id];if(!dip()||r.war||r.vassal)return;if(!use(10))return;
     if(armyPower()>r.power*1.5&&R(0,100)<55+st().dread/2){r.vassal=true;r.ally=false;r.trade=false;r.rel-=20;gain('legitimacy',5);say(`Cowed by your might, ${r.name} bends the knee as your vassal.`,'k')}
     else{r.rel-=25;say(`${r.name} scoffs at your demand.`,'b');if(r.trait==='Aggressive'&&Math.random()<.4)startWar(r,false)}},
-  spy(id){const r=S.rivals[id];if(!dip()||!need(15,30))return;if(R(0,100)<st().intrigue+35){r.spy=13;gain('intrigue',1);say(`Your spies infiltrate ${r.name}. Their true strength is revealed for 13 weeks.`,'g')}else{r.rel-=15;say('Your spy was caught and hanged.','b')}},
-  sabotage(id){const r=S.rivals[id];if(!dip()||r.spy<=0)return;if(!need(20,80))return;if(R(0,100)<st().intrigue+20){r.power*=.88;say(`Saboteurs burn ${r.name}'s armories. Their army weakens.`,'g')}else{r.rel-=30;say('Your saboteurs were exposed!','b');if(Math.random()<.3)startWar(r,false)}},
+  spy(id){const r=S.rivals[id];if(!dip()||!need(15,30))return;if(R(0,100)<st().intrigue+35+(bgIs('Orphan')?20:0)){r.spy=13;gain('intrigue',1);say(`Your spies infiltrate ${r.name}. Their true strength is revealed for 13 weeks.`,'g')}else{r.rel-=15;say('Your spy was caught and hanged.','b')}},
+  sabotage(id){const r=S.rivals[id];if(!dip()||r.spy<=0)return;if(!need(20,80))return;if(R(0,100)<st().intrigue+20+(bgIs('Orphan')?20:0)){r.power*=.88;say(`Saboteurs burn ${r.name}'s armories. Their army weakens.`,'g')}else{r.rel-=30;say('Your saboteurs were exposed!','b');if(Math.random()<.3)startWar(r,false)}},
   war(id){const r=S.rivals[id];if(!dip()||r.war)return;if(!use(20))return;gain('legitimacy',r.ally||r.vassal||r.rel>20?-10:-3);if(r.ally)gain('reputation',-8);startWar(r,true);toast(`⚔️ War declared on ${r.name}!`,'k')},
   breakAlly(id){const r=S.rivals[id];r.ally=false;r.rel-=25;gain('legitimacy',-3);say(`You break your alliance with ${r.name}.`,'b')},
   release(id){const r=S.rivals[id];r.vassal=false;r.rel=Math.min(100,r.rel+40);say(`You release ${r.name} from vassalage.`,'g')},
@@ -1146,7 +1157,7 @@ military(){
   h+=sec(`Recruit · training ${inTraining()} / ${trainCap()}`)+'<div class="list">';
   const RQ=[5,25,50,100],rq=UI.rq||5;h+=`<div class="seg" style="margin-bottom:8px">${RQ.map(v=>`<button class="${rq===v?'on':''}" onclick="act('setq','rq',${v})">×${v}</button>`).join('')}</div>`;
   for(const k in UNITS){const u=UNITS[k],ok=u.ok(),b=(k==='siege'||k==='cannon')?Math.max(1,rq/5):rq,b2=0,ex=['iron','horses','wood'].filter(r=>u[r]).map(r=>`${u[r]} ${r}`).join(', ');
-    h+=`<div class="row"><div class="ico">${u.ico}</div><div class="info"><div class="nm">${u.n}<span class="ct">${S.army[k]}</span></div><div class="ds">${ok?`${u.cost}g${ex?' + '+ex:''} each · ${u.wk} wk · pow ${u.pow} · ${u.wage} G/wk`:'🔒 '+u.why}</div></div><div class="bb">${ok?`<button class="buy" ${S.gold<u.cost*b?'disabled':''} onclick="act('recruit','${k}',${b})">+${b}</button>${b2?`<button class="buy" ${S.gold<u.cost*b2?'disabled':''} onclick="act('recruit','${k}',${b2})">+${b2}</button>`:''}`:''}${S.army[k]?`<button class="ghost" onclick="act('disband','${k}')">−${Math.min(b,S.army[k])}</button>`:''}</div></div>`}
+    h+=`<div class="row"><div class="ico">${u.ico}</div><div class="info"><div class="nm">${u.n}<span class="ct">${S.army[k]}</span></div><div class="ds">${ok?`${uCostG(k)}g${ex?' + '+ex:''} each · ${u.wk} wk · pow ${u.pow} · ${u.wage} G/wk`:'🔒 '+u.why}</div></div><div class="bb">${ok?`<button class="buy" ${S.gold<uCostG(k)*b?'disabled':''} onclick="act('recruit','${k}',${b})">+${b}</button>${b2?`<button class="buy" ${S.gold<u.cost*b2?'disabled':''} onclick="act('recruit','${k}',${b2})">+${b2}</button>`:''}`:''}${S.army[k]?`<button class="ghost" onclick="act('disband','${k}')">−${Math.min(b,S.army[k])}</button>`:''}</div></div>`}
   h+='</div>';
   if(S.training.length)h+=sec('In training')+'<div class="card">'+S.training.map(t=>kv(`${UNITS[t.k].ico} ${t.n} ${UNITS[t.k].n.toLowerCase()}`,`${t.w} wk left`)).join('')+'</div>';
   return h},
@@ -1161,7 +1172,7 @@ economy(){
     h+='</div>';if(S.ventures.length)h+='<div class="card" style="margin-top:8px">'+S.ventures.map(v=>`<div class="req"><span class="rn">${VENT[v.k].ico} ${VENT[v.k].n.replace('Charter a ','')}</span><span class="tr"><i class="c-l" style="width:${(1-v.w/v.t)*100}%"></i></span><span class="rv">${v.w} wk</span></div>`).join('')+'</div>'}
   h+=sec('Credit')+'<div class="list">'+(S.loan?row('🏦','Outstanding loan',`${S.loan.pay} G/wk for ${S.loan.left} more weeks`,`Repay ${fmt(S.loan.pay*S.loan.left)}`,"act('repay')",S.gold<S.loan.pay*S.loan.left):row('🏦','Borrow from moneylenders',`${fmt(300*(S.rank+1))} gold now, repay 25% interest over 26 weeks`,'Borrow',"act('borrow')"))+'</div>';
   const mq=UI.mq||1;h+=sec(`Resources & market · ${SEASONS[seas()]}`)+`<div class="seg" style="margin-bottom:8px">${[1,10,50].map(v=>`<button class="${mq===v?'on':''}" onclick="act('setq','mq',${v})">×${v}</button>`).join('')}</div><div class="list">`;
-  for(const[k,i,n,lot]of RES){const p=price(k),q=lot*mq,c=Math.ceil(p*q);h+=`<div class="row"><div class="ico">${i}</div><div class="info"><div class="nm">${n}<span class="ct">${fmt(S.res[k])}</span></div><div class="ds">${p<1?p.toFixed(2):p.toFixed(1)} G each · ${fmt(q)} per trade</div></div><div class="bb"><button class="buy" ${S.gold<c?'disabled':''} onclick="act('buy','${k}')">Buy ${fmt(c)}</button><button class="ghost" ${S.res[k]<lot?'disabled':''} onclick="act('sell','${k}')">Sell</button></div></div>`}
+  for(const[k,i,n,lot]of RES){const p=price(k),q=lot*mq,c=Math.ceil(p*q*buyM());h+=`<div class="row"><div class="ico">${i}</div><div class="info"><div class="nm">${n}<span class="ct">${fmt(S.res[k])}</span></div><div class="ds">${p<1?p.toFixed(2):p.toFixed(1)} G each · ${fmt(q)} per trade</div></div><div class="bb"><button class="buy" ${S.gold<c?'disabled':''} onclick="act('buy','${k}')">Buy ${fmt(c)}</button><button class="ghost" ${S.res[k]<lot?'disabled':''} onclick="act('sell','${k}')">Sell</button></div></div>`}
   h+='</div>';
   if(S.lastFood)h+=note(`Food last week: +${fmt(S.lastFood.p)} produced, −${fmt(S.lastFood.c)} eaten. Winter cuts farm output to a quarter, so stock up in autumn.`);
   return h},
