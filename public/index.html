@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · 100 gold · no land, soldiers, reputation or followers<br><span style="opacity:.55">Version 1.1</span></div>
+  <div class="startinfo">Age 18 · 100 gold · no land, soldiers, reputation or followers<br><span style="opacity:.55">Version 1.2</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -203,6 +203,43 @@ button{cursor:pointer}
 </div></div>
 <div class="sheet ev" id="evs"><div class="panel"><div class="grab"></div><div id="evBody"></div></div></div>
 
+<style>
+/* compact layout tuned for iPhone */
+body{background-attachment:scroll;font-size:14px}
+button{touch-action:manipulation}
+.wrap{padding:calc(env(safe-area-inset-top) + 10px) 12px 0}
+#game{padding-bottom:calc(168px + env(safe-area-inset-bottom))}
+.hd{margin-bottom:10px;gap:8px}.hr{gap:6px}
+.realm{font-size:19px}.who{font-size:12px;margin-top:1px}
+.when{font-size:11px;padding:5px 8px;border-radius:11px}
+.gear{width:36px;height:36px;font-size:16px;border-radius:11px}
+.sgrid{gap:6px}.st{padding:7px 9px;border-radius:12px}.st span{font-size:10px}.st b{font-size:15px;margin-top:0}
+.bars{gap:7px 12px;margin:10px 2px 2px}.bar .bl{font-size:11px;margin-bottom:3px}.tr{height:5px}
+.rankcard{margin-top:10px;padding:9px 11px;border-radius:14px;gap:10px}.rankcard .ri{font-size:18px}.rankcard b{font-size:13px}.rankcard small{font-size:11px;margin:1px 0 5px}
+.sec{margin:16px 4px 7px;font-size:10px}.wkh{margin:10px 4px 4px;font-size:10px}
+.ent{padding:7px 10px;font-size:13px;margin-bottom:4px;border-radius:10px}
+.dock{padding:14px 8px calc(6px + env(safe-area-inset-bottom))}
+.advrow{gap:6px;margin-bottom:6px}.cta{min-height:46px;font-size:15px;border-radius:15px}.x4{width:60px}
+.cats{padding:4px;border-radius:18px}.cat{padding:5px 0 4px;font-size:9.5px;gap:1px;border-radius:12px}.cat i{font-size:17px}.dot{top:3px}
+.panel{max-height:88vh;max-height:88dvh;border-radius:22px 22px 0 0}
+.ph{padding:12px 16px 9px}.ph h2{font-size:18px}.pk{font-size:11px}.x{width:32px;height:32px;font-size:13px}
+.pb{padding:2px 12px calc(18px + env(safe-area-inset-bottom))}
+.list{gap:6px}.row{padding:8px 10px;gap:10px;border-radius:14px}
+.ico{width:34px;height:34px;font-size:17px;border-radius:10px}
+.nm{font-size:14px}.ds{font-size:11.5px;line-height:1.35}.ct{font-size:12px}
+.buy,.ghost{min-height:34px;padding:0 10px;font-size:12px;border-radius:10px}.bb{gap:5px}
+.card{padding:11px;border-radius:16px}.big{font-size:26px}
+.kv{padding:5px 0;font-size:13px}.mini{padding:8px 10px;border-radius:12px}.mini b{font-size:15px}
+.g2,.g3{gap:6px}.bars2{gap:8px 12px}
+.seg button{min-height:34px;font-size:12px}.note{font-size:12px;padding:9px}
+.code{font-size:16px}
+.ev .panel{padding:10px 16px calc(14px + env(safe-area-inset-bottom))}.ev h2{font-size:19px}.evx{font-size:14px;margin-bottom:12px}
+.opt{padding:10px 12px;border-radius:13px}.opt b{font-size:14px}.opt small{font-size:12px}
+.toast{font-size:13px;padding:8px 12px}
+.lad{padding:5px 2px}.lad .d{width:22px;height:22px;font-size:11px}.req{font-size:12px}.req .rn{width:84px}.req .rv{width:80px}
+.brand{width:52px;height:52px;font-size:26px;border-radius:16px;margin:4px auto 8px}#create h1{font-size:25px}.lead{margin:4px 0 14px}
+.form{padding:13px;gap:10px;border-radius:18px}.form input{padding:11px 12px}.bgc{padding:8px 10px}
+</style>
 <script>
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
@@ -566,7 +603,7 @@ function fight(enemy,o){
   return {win,eLoss};
 }
 function damageBuilding(src){const ks=Object.keys(S.b).filter(k=>!BLD[k].wonder);if(!ks.length)return;const k=pick(ks),b=S.b[k];
-  if(b.c>1)b.c--;else if(b.l>1)b.l--;else delete S.b[k];log(`${src} destroyed a ${BLD[k].n.toLowerCase()}.`,'b')}
+  if(b.c>1)b.c--;else if(b.l>1)b.l--;else delete S.b[k];log(`${src} ${b.c>=1&&S.b[k]?'damaged':'destroyed'} your ${BLD[k].n.toLowerCase()}.`,'b')}
 function startWar(r,byMe){r.war=true;r.ws=0;r.ww=0;r.ally=false;r.trade=false;r.vassal=false;r.rel=Math.min(r.rel,-50);
   if(byMe)log(`You declare war on the Kingdom of ${r.name}!`,'k');else{log(`The Kingdom of ${r.name} has declared war on you!`,'b');toast(`⚔️ ${r.name} has declared war on you!`,'b')}}
 function endWar(r){r.war=false;r.ws=0;r.ww=0}
@@ -615,7 +652,7 @@ function week(){
   S.peakPop=Math.max(S.peakPop,realmPop());
   // construction
   S.queue=S.queue.filter(q=>{q.w--;if(q.w>0)return true;
-    if(q.up){S.b[q.k].l++;log(`Your ${BLD[q.k].n.toLowerCase()} has been upgraded to level ${S.b[q.k].l}.`,'g')}
+    if(q.up){if(!S.b[q.k]){S.b[q.k]={c:1,l:1};log(`Your builders rebuilt the destroyed ${BLD[q.k].n.toLowerCase()}.`,'g');return false}S.b[q.k].l++;log(`Your ${BLD[q.k].n.toLowerCase()} has been upgraded to level ${S.b[q.k].l}.`,'g')}
     else{if(!S.b[q.k])S.b[q.k]={c:0,l:1};S.b[q.k].c++;log(`Your ${BLD[q.k].n.toLowerCase()} has finished construction.`,'g')}return false});
   // training
   S.training=S.training.filter(t=>{t.w--;if(t.w>0)return true;S.army[t.k]+=t.n;log(`${t.n} ${UNITS[t.k].n.toLowerCase()} have completed their training.`,'g');return false});
@@ -643,7 +680,7 @@ function week(){
       if(!o||!o.alive){r.fights=null}
       else if(Math.random()<.06){const rw=Math.random()<r.power/(r.power+o.power),w=rw?r:o,l=rw?o:r,p=Math.round(l.pop/Math.max(1,l.terr));
         w.terr++;l.terr--;w.pop+=p;l.pop-=p;l.power*=.8;r.fights=null;o.fights=null;log(`${w.name} has seized a territory from ${l.name}.`);
-        if(l.terr<=0){l.alive=false;log(`The Kingdom of ${l.name} has been conquered by ${w.name}.`,'b')}}}
+        if(l.terr<=0){l.alive=false;if(l.war||l.vassal||l.ally)log(`${l.name} has been wiped out by ${w.name}. Your ${l.war?'war':l.vassal?'vassal':'alliance'} with them is over.`,'b');else log(`The Kingdom of ${l.name} has been conquered by ${w.name}.`,'b')}}}
     else if(Math.random()<.004){const others=al.filter(o=>o!==r&&o.fights==null&&o.alive);
       if(others.length){const o=pick(others);r.fights=o.id;o.fights=r.id;log(`The Kingdom of ${r.name} has declared war on ${o.name}${o.ally?', your ally':''}.`);
         if(o.ally&&!r.war&&!r.ally&&!r.vassal&&S.rank>=3)ask('call',{ally:o.id,enemy:r.id})}}
@@ -658,7 +695,7 @@ function week(){
   });
   // new realms rise where old ones fell
   {const na=S.rivals.filter(r=>r.alive&&!r.vassal).length;if((na<5&&Math.random()<(d.rise||.07))||(na<7&&Math.random()<(d.rise||.07)/3))riseRealm()}
-  S.rivals.forEach(r=>{if(!r.alive)return;
+  S.rivals.forEach(r=>{if(!r.alive){r.war=r.vassal=r.ally=r.trade=false;r.integ=0;r.fights=null;return}
     if(r.vassal){if(r.vsince==null)r.vsince=nowWk()}else r.vsince=null;
     if(r.integ>0){if(!r.vassal||r.rel<0){r.integ=0;log(`Integration of ${r.name} has failed. Their nobles resisted your rule.`,'b')}else if(--r.integ<=0)integrate(r)}});
   S.rivals.forEach(r=>{if(r.alive&&r.vassal){const m=r.rel>-30?1:.5;S.res.food+=Math.round(r.pop*.02*m);S.res.wood+=Math.round(r.pop/1500*m);S.res.stone+=Math.round(r.pop/1500*m);S.res.iron+=Math.round(r.pop/3000*m)}});
@@ -1064,9 +1101,11 @@ const en=e=>`⚡${e}`;
 const TABS={
 kingdom(){
   let h=sec('Path to the throne')+'<div class="card">';
-  RANKS.forEach((r,i)=>{h+=`<div class="lad ${i<S.rank?'done':i===S.rank?'cur':''}"><div class="d">${i<S.rank?'✓':i+1}</div><div><b>${r.n}</b><small>${r.d}</small></div></div>`;
+  if(S.rank>0)h+=`<div class="ds" style="padding:2px 2px 6px">✓ ${RANKS.slice(0,S.rank).map(r=>r.n).join(' · ')}</div>`;
+  RANKS.forEach((r,i)=>{if(i<S.rank||i>S.rank+1)return;h+=`<div class="lad ${i===S.rank?'cur':''}"><div class="d">${i+1}</div><div><b>${r.n}</b><small>${r.d}</small></div></div>`;
     if(i===S.rank+1&&r.q){h+='<div style="padding:4px 0 10px 36px">'+reqs(i).map(q=>`<div class="req"><span class="rn">${q.t}</span><span class="tr"><i class="${q.ok?'c-p':'c-l'}" style="width:${C(q.cur/q.need*100)}%"></i></span><span class="rv ${q.ok?'good':''}">${q.b?(q.ok?'✓':'✗'):fmt(q.cur)+' / '+fmt(q.need)}</span></div>`).join('')+
       (i>=2?`<button class="buy" style="width:100%;margin-top:8px" ${canClaim(i)?'':'disabled'} onclick="act('claim')">Claim title${r.cost?' · '+fmt(r.cost)+' gold':''}</button>`:'')+'</div>'}});
+  if(S.rank+2<RANKS.length)h+=`<div class="ds" style="padding:6px 2px 2px">Then: ${RANKS.slice(S.rank+2).map(r=>r.n).join(' → ')}</div>`;
   h+='</div>';
   if(!S.settled){h+=sec('Your path')+'<div class="list">';
     if(!S.land)h+=row('📜','Purchase land','A small plot to call your own. Exploring may also turn some up.','200 g',"act('buyLand')",S.gold<200);
