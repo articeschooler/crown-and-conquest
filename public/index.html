@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.3</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.4</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -675,6 +675,13 @@ function damageBuilding(src){const ks=Object.keys(S.b).filter(k=>!BLD[k].wonder)
   if(b.c>1)b.c--;else if(b.l>1)b.l--;else delete S.b[k];log(`${src} ${b.c>=1&&S.b[k]?'damaged':'destroyed'} your ${BLD[k].n.toLowerCase()}.`,'b')}
 function startWar(r,byMe){if(r.member||!r.alive)return;r.war=true;r.ws=0;r.ww=0;r.ally=false;r.trade=false;r.vassal=false;r.rel=Math.min(r.rel,-50);
   if(byMe)log(`You declare war on the Kingdom of ${r.name}!`,'k');else{log(`The Kingdom of ${r.name} has declared war on you!`,'b');toast(`⚔️ ${r.name} has declared war on you!`,'b')}}
+function warWon(r){if(r.alive&&r.war&&r.ws>=100&&!S.pending.some(p=>p.id==='victory'&&p.data.id===r.id))ask('victory',{id:r.id})}
+function spareTake(r){const t=Math.round(r.pop*.85);endWar(r);S.pop+=t;r.pop-=t;r.power=Math.max(20,r.power*.3);r.rel=-20;S.stats.warsWon++;gain('reputation',3);
+  log(`🕊️ You spare ${r.name}'s crown but march ${fmt(t)} of their people into your lands. The other realms see a merciful victor.`,'k')}
+function takeAll(r){const p=r.pop,g=Math.round(r.pop*.3),n=Math.round(r.power*.2/3),t=r.terr;endWar(r);S.pop+=p;S.terr+=t;S.gold+=g;S.army.infantry+=n;
+  r.alive=false;r.vassal=r.ally=r.trade=false;S.annexed++;S.stats.warsWon++;gain('legitimacy',8);gain('reputation',4);
+  S.rivals.forEach(o=>{if(!o.alive||o.member||o===r)return;o.rel=clamp(o.rel-(o.ally||o.vassal?2:10),-100,100)});
+  log(`👑 You take everything from ${r.name}: +${t} territories, +${fmt(p)} people, +${fmt(g)} gold, +${fmt(n)} infantry. Other realms grow wary of you; your allies barely mind.`,'k')}
 function endWar(r){r.war=false;r.ws=0;r.ww=0;r.joined=[]}
 function helpers(r){return (r.joined||[]).map(i=>S.rivals[i]).filter(a=>a&&a.alive&&!a.war&&(a.ally||a.member||a.vassal))}
 function callable(r){return S.rivals.filter(a=>a.alive&&a!==r&&!a.war&&(a.ally||a.member||a.vassal)&&!(r.joined||[]).includes(a.id))}
@@ -764,7 +771,8 @@ function week(){
         if(res.win){r.ws+=10;log(`${r.name}'s army attacked ${S.settled?S.home:'your lands'} and was repelled.`,'g')}
         else{r.ws-=15;const pl=Math.round(S.gold*.12),pd=Math.round(S.pop*.04);S.gold-=pl;S.pop-=pd;S.happy=C(S.happy-8);
           log(`${r.name} overran your defenses, plundering ${fmt(pl)} gold. ${fmt(pd)} citizens were killed.`,'b');if(Math.random()<.35)damageBuilding('The invaders');}
-        r.ws=clamp(r.ws,-100,100);if(r.ws<=-100)forcedPeace(r)}}
+        r.ws=clamp(r.ws,-100,100);if(r.ws<=-100)forcedPeace(r)}
+      warWon(r)}
   });
   // new realms rise where old ones fell
   {const na=S.rivals.filter(r=>r.alive&&!r.vassal&&!r.member).length;if((na<5&&Math.random()<(d.rise||.07))||(na<7&&Math.random()<(d.rise||.07)/3))riseRealm()}
@@ -920,7 +928,13 @@ const CH={
   match:d=>{const k=S.kids[d.k],r=S.rivals[d.r];return {k:'Marriage',t:'A marriage proposal',x:`${r.name} proposes a marriage between your ${k.g==='M'?'son':'daughter'} ${k.name} and their heir, ${d.n}.`,o:[
     {t:'Accept the match',s:'+30 relations, possible alliance',f(){k.spouse=d.n;r.rel=Math.min(100,r.rel+30);if(r.rel>=50&&!r.ally){r.ally=true;log(`${k.name} marries into ${r.name}, sealing an alliance.`,'k')}else log(`${k.name} marries ${d.n} of ${r.name}.`,'g')}},
     {t:'Decline',s:'−10 relations',f(){r.rel-=10}}]}},
+  victory:d=>{const r=S.rivals[d.id];if(!r||!r.alive)return {k:'Victory',t:'The war is over',x:'Your enemy is no more.',o:[{t:'Continue',pri:1,f(){}}]};
+    const t=Math.round(r.pop*.85);return {k:'Victory',t:`${r.name} is defeated!`,x:`${r.g==='F'?'Queen':'King'} ${r.ruler} kneels before you and awaits your judgment. ${r.name} holds ${r.terr} territories and ${fmt(r.pop)} people.`,o:[
+    {t:'🕊️ Spare them, take 85% of their people',s:`+${fmt(t)} population. They keep their crown and lands. No other realm thinks less of you`,f(){spareTake(r)}},
+    {t:'🛡️ Make them your vassal',s:'They pay you tribute, send resources and fight for you',f(){endWar(r);r.vassal=true;r.rel=-10;S.stats.warsWon++;gain('legitimacy',6);gain('reputation',6);log(`${r.name} bends the knee and becomes your vassal.`,'k')}},
+    {t:'👑 Take everything',s:`+${r.terr} territories, +${fmt(r.pop)} people and their treasury. Other realms −10 relations, allies and vassals only −2`,pri:1,f(){takeAll(r)}}]}},
   peace:d=>{const r=S.rivals[d.id],w=Math.round(r.ws),o=[],rep=Math.round(r.power*.6+r.pop*.05);
+    if(w>=75)o.push({t:'🏆 Dictate victory terms',s:'Spare them and take their people, make them a vassal, or take everything',f(){ask('victory',{id:r.id})}});
     if(w>=75)o.push({t:'Make them your vassal',s:`${r.name} pays you tribute every week`,f(){endWar(r);r.vassal=true;r.rel=-10;gain('legitimacy',6);gain('reputation',6);S.stats.warsWon++;log(`${r.name} bends the knee and becomes your vassal.`,'k')}});
     if(w>=40)o.push({t:'Demand reparations',s:`+${fmt(rep)} gold`,f(){endWar(r);r.rel=-30;S.gold+=rep;gain('reputation',3);S.stats.warsWon++;log(`${r.name} pays ${fmt(rep)} gold in reparations.`,'k')}});
     if(w>-40)o.push({t:'Offer white peace',s:'Chance depends on diplomacy and war score',f(){if(R(0,100)<45+w/2+st().diplomacy/3){endWar(r);r.rel=-20;log(`You make peace with ${r.name}.`,'g')}else log(`${r.name} rejects your peace offer.`,'b')}});
@@ -1087,11 +1101,11 @@ const A={
   battle(id){const r=S.rivals[id];if(!r.war)return;if(!soldiers())return toast('You have no army in the field.','b');if(!use(30))return;
     const e=r.power*R(30,60)/100,res=fight(e,{vs:r});r.power=Math.max(20,r.power-e*res.eLoss);
     if(res.win){r.ws+=15;gain('reputation',2);say(`Victory in the field against ${r.name}! War score +15.`,'g')}else{r.ws-=15;say(`Your army is beaten by ${r.name}. War score −15.`,'b')}
-    r.ws=clamp(r.ws,-100,100);if(r.ws<=-100)forcedPeace(r)},
+    r.ws=clamp(r.ws,-100,100);if(r.ws<=-100)forcedPeace(r);warWon(r)},
   siege(id){const r=S.rivals[id];if(!r.war)return;if(!soldiers())return toast('You have no army in the field.','b');if(!use(40))return;
     const wall=1+r.walls*.6/(1+breach()),e=r.power/(r.terr+1)*wall*1.2,res=fight(e,{vs:r});r.power=Math.max(20,r.power-e*res.eLoss*.5);
     if(res.win)takeTerr(r);else{r.ws-=10;say(`The siege of ${r.name} fails. War score −10.`,'b')}
-    r.ws=clamp(r.ws,-100,100);if(r.alive&&r.ws<=-100)forcedPeace(r)},
+    r.ws=clamp(r.ws,-100,100);if(r.alive&&r.ws<=-100)forcedPeace(r);warWon(r)},
   callAllies(id){const r=S.rivals[id];if(!r.war)return;const c=callable(r);if(!c.length)return toast('You have no allies, vassals or kingdom realms free to call.','b');if(!use(10))return;
     const yes=[],no=[];c.forEach(a=>{const ch=a.member?100:a.fights===r.id?100:(a.vassal?60:45)+a.rel/2+(a.trait==='Honorable'?20:0)+st().diplomacy/5;
       if(R(1,100)<=ch){r.joined=(r.joined||[]).concat(a.id);yes.push(a.name);if(!a.member)a.rel=Math.min(100,a.rel+3)}else{no.push(a.name);if(!a.member)a.rel-=5}});
