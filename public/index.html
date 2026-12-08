@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.5</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.6</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -520,7 +520,7 @@ function terrPrice(r){return Math.round(r.pop/Math.max(1,r.terr)*4+r.power/Math.
 function levies(){return S.rivals.reduce((a,r)=>a+(r.alive&&r.vassal?r.power*.25*(r.rel>-30?1:.4):r.alive&&r.member?r.power*.6:0),0)}
 function nowWk(){return S.year*52+S.week}
 function integCost(r,t){return Math.round((2000+r.pop*.5)*(t==='member'?.6:1))}
-function memberInc(r){return r.pop*.1*(tech('statecraft')?1.25:1)}
+function memberInc(r){return r.pop*.1*(tech('statecraft')?1.25:1)*(typeof taxMult==='function'?taxMult():1)}
 function cleanName(s){return String(s||'').replace(/[^\p{L}\p{N} \-]/gu,'').replace(/\s+/g,' ').trim().slice(0,24)}
 function integWhy(r){const w=nowWk()-(r.vsince??nowWk());if(r.integ>0)return '';if(w<26)return `Must be your vassal for 26 weeks (${w} so far)`;if(r.rel<25)return `Needs relations of 25 (now ${Math.round(r.rel)})`;if(S.gold<integCost(r))return `Need ${fmt(integCost(r)-S.gold)} more gold`;return ''}
 function makeMember(r){r.vassal=false;r.member=true;r.integ=0;r.rel=100;r.war=false;r.ally=false;r.trade=false;if(r.fights!=null&&S.rivals[r.fights])S.rivals[r.fights].fights=null;r.fights=null;gain('legitimacy',4);gain('reputation',4);
@@ -621,17 +621,21 @@ function spend(k,g){S.spent[k]=(S.spent[k]||0)+g}
 function ask(id,data){S.pending.push({id,data:data||{}})}
 
 /* ---------- economy ---------- */
+// a higher title means bigger markets, richer lands and more trade: most income grows with your rank
+const ECON=[1,1,1,1.25,1.6,2.1,2.8,3.8];
+function econMult(){return ECON[S.rank]||1}
+function taxMult(){return 1+(econMult()-1)*.6}
 function econ(){
-  const d=DIFF[S.diff],s=st(),inc={},exp={};
+  const d=DIFF[S.diff],s=st(),inc={},exp={},em=econMult();
   if(S.settled){
     const cs=S.council||{},ed=S.edicts||{},rd=cnt('roads')?1.15:1;
-    inc['Citizen taxes']=S.pop*0.5*TAXES[S.tax].m*(0.7+s.stewardship/200)*d.inc*(1+.05*(cs.steward||0))*rd*(tech('admin')?1.1:1);
-    const tr=lvl('market')*60+(cnt('harbor')?400:0)+S.rivals.reduce((a,r)=>a+(r.alive&&r.trade?20+r.pop/150:0),0);if(tr)inc['Trade routes']=tr*d.inc*rd*(bgIs('Merchant')?1.25:1)*(tech('banking')?1.25:1);
+    inc['Citizen taxes']=S.pop*0.5*TAXES[S.tax].m*(0.7+s.stewardship/200)*d.inc*(1+.05*(cs.steward||0))*rd*(tech('admin')?1.1:1)*taxMult();
+    const tr=lvl('market')*60+(cnt('harbor')?400:0)+S.rivals.reduce((a,r)=>a+(r.alive&&r.trade?20+r.pop/150:0),0);if(tr)inc['Trade routes']=tr*d.inc*rd*(bgIs('Merchant')?1.25:1)*(tech('banking')?1.25:1)*em;
     if(S.companies)inc['Trading companies']=S.companies*companyInc();
-    if(lvl('farm'))inc['Agriculture']=lvl('farm')*10*d.inc;
-    if(lvl('mine'))inc['Spare ore sales']=oreIncome()*d.inc;
-    if(S.terr>1)inc['Conquered lands']=(S.terr-1)*25*d.inc;
-    const tb=S.rivals.reduce((a,r)=>a+(r.alive&&r.vassal?r.pop*0.05*(r.rel>-30?1:.5)*(tech('statecraft')?1.5:1):0),0);if(tb)inc['Vassal tribute']=tb;
+    if(lvl('farm'))inc['Agriculture']=lvl('farm')*10*d.inc*em;
+    if(lvl('mine'))inc['Spare ore sales']=oreIncome()*d.inc*em;
+    if(S.terr>1)inc['Conquered lands']=(S.terr-1)*40*d.inc*em;
+    const tb=S.rivals.reduce((a,r)=>a+(r.alive&&r.vassal?r.pop*0.05*(r.rel>-30?1:.5)*(tech('statecraft')?1.5:1):0),0)*taxMult();if(tb)inc['Vassal tribute']=tb;
     const mb=S.rivals.reduce((a,r)=>a+(r.alive&&r.member?memberInc(r):0),0);if(mb)inc['Kingdom realms']=mb;
     const w=wages();if(w)exp['Military wages']=w;
     if(S.rank>2)exp['Government wages']=(S.rank-2)*20;
@@ -1262,7 +1266,7 @@ military(){
   return h},
 economy(){
   const e=econ();let ti=0,te=0;for(const k in e.inc)ti+=e.inc[k];for(const k in e.exp)te+=e.exp[k];
-  let h=`<div class="card hero" style="margin-top:10px"><div class="mu" style="font-size:13px">Projected weekly profit</div><div class="big ${ti-te>=0?'good':'bad'}">${sg(ti-te)} G</div><div class="g2" style="margin-top:10px">${mini('Total income','+'+fmt(ti)+' G')}${mini('Total expenses','−'+fmt(te)+' G')}</div></div>`;
+  let h=`<div class="card hero" style="margin-top:10px"><div class="mu" style="font-size:13px">Projected weekly profit</div><div class="big ${ti-te>=0?'good':'bad'}">${sg(ti-te)} G</div><div class="g2" style="margin-top:10px">${mini('Total income','+'+fmt(ti)+' G')}${mini('Total expenses','−'+fmt(te)+' G')}</div>${S.rank>=3?`<div class="mu" style="font-size:12px;margin-top:8px">👑 ${RANKS[S.rank].n} prosperity: taxes ×${taxMult().toFixed(2)}, trade, farms, mines and lands ×${econMult()}</div>`:''}</div>`;
   h+=sec('Weekly financial report')+'<div class="card">'+(Object.keys(e.inc).map(k=>kv(k,`<span class="good">+${fmt(e.inc[k])} G</span>`)).join('')||kv('Income','None'))+Object.keys(e.exp).map(k=>kv(k,`<span class="bad">−${fmt(e.exp[k])} G</span>`)).join('')+'</div>';
   if(S.report&&Object.keys(S.report.spent).length)h+=`<div class="card" style="margin-top:8px"><div class="ds" style="margin-bottom:4px">One-time spending last week</div>${Object.keys(S.report.spent).map(k=>kv(k,`−${fmt(S.report.spent[k])} G`)).join('')}</div>`;
   if(S.settled){h+=sec('Tax rate')+`<div class="seg">${TAXES.map((t,i)=>`<button class="${S.tax===i?'on':''}" onclick="act('tax',${i})">${t.n}</button>`).join('')}</div><div class="ds" style="margin:8px 4px 0">${TAXES[S.tax].d}</div>`}
