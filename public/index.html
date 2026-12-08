@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 1.5</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 1.6</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -205,6 +205,10 @@ button{cursor:pointer}
 
 <style>
 /* compact layout tuned for iPhone */
+.path summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer}
+.path summary::-webkit-details-marker{display:none}
+.path .pi{font-size:18px}.path .pt{flex:1;min-width:0}.path .pt b{display:block;font-size:14px}.path .pt small{color:var(--mu);font-size:11.5px}
+.path .chev{color:var(--gold);font-size:18px;transition:transform .2s}.path[open] .chev{transform:rotate(90deg)}
 html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{touch-action:manipulation}
 input,textarea,select{font-size:16px!important}
@@ -1119,13 +1123,14 @@ const en=e=>`⚡${e}`;
 
 const TABS={
 kingdom(){
-  let h=sec('Path to the throne')+'<div class="card">';
+  const nx=S.rank+1,rq=nx<RANKS.length?reqs(nx):[],met=rq.filter(q=>q.ok).length,ready=canClaim(nx);
+  let h=`<details class="card path" style="margin-top:10px" ${UI.pathOpen||ready?'open':''} ontoggle="UI.pathOpen=this.open"><summary><span class="pi">👑</span><span class="pt"><b>Path to the throne</b><small>${nx<RANKS.length?`${RANKS[S.rank].n} → ${RANKS[nx].n} · ${ready?'<span class="good">Ready to claim!</span>':rq.length?`${met} of ${rq.length} requirements met`:nextHint()}`:'Emperor. The highest title is yours'}</small></span><span class="chev">›</span></summary><div style="margin-top:10px">`;
   if(S.rank>0)h+=`<div class="ds" style="padding:2px 2px 6px">✓ ${RANKS.slice(0,S.rank).map(r=>r.n).join(' · ')}</div>`;
   RANKS.forEach((r,i)=>{if(i<S.rank||i>S.rank+1)return;h+=`<div class="lad ${i===S.rank?'cur':''}"><div class="d">${i+1}</div><div><b>${r.n}</b><small>${r.d}</small></div></div>`;
     if(i===S.rank+1&&r.q){h+='<div style="padding:4px 0 10px 36px">'+(RANK_REW[i]?`<div class="ds" style="margin-bottom:4px">🎖️ Reward: +${fmt(RANK_REW[i].g)} gold, +${RANK_REW[i].rp} research points</div>`:'')+reqs(i).map(q=>`<div class="req"><span class="rn">${q.t}</span><span class="tr"><i class="${q.ok?'c-p':'c-l'}" style="width:${C(q.cur/q.need*100)}%"></i></span><span class="rv ${q.ok?'good':''}">${q.b?(q.ok?'✓':'✗'):fmt(q.cur)+' / '+fmt(q.need)}</span></div>`).join('')+
       (i>=2?`<button class="buy" style="width:100%;margin-top:8px" ${canClaim(i)?'':'disabled'} onclick="act('claim')">Claim title${r.cost?' · '+fmt(r.cost)+' gold':''}</button>`:'')+'</div>'}});
   if(S.rank+2<RANKS.length)h+=`<div class="ds" style="padding:6px 2px 2px">Then: ${RANKS.slice(S.rank+2).map(r=>r.n).join(' → ')}</div>`;
-  h+='</div>';
+  h+='</div></details>';
   if(!S.settled){h+=sec('Your path')+'<div class="list">';
     if(!S.land)h+=row('📜','Purchase land','A small plot to call your own. Exploring may also turn some up.','200 g',"act('buyLand')",S.gold<200);
     h+=row('🏘️','Found a settlement',`Needs land, 8 followers (you have ${S.followers}) and 100 gold`,'Found',"act('found')",!S.land||S.followers<8||S.gold<100);
