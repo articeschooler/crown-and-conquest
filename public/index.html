@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 1.4</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 1.5</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -294,6 +294,9 @@ const DIFF={
 const TAXES=[{n:'None',m:0,h:12,d:'No income from taxes, but the people adore you.'},{n:'Low',m:.5,h:6,d:'Modest income and a content populace.'},{n:'Normal',m:1,h:0,d:'A balanced hand on the purse.'},{n:'High',m:1.5,h:-10,d:'More gold, but citizens grumble and some leave.'},{n:'Harsh',m:2.2,h:-25,d:'Crushing levies. Expect emigration, crime and revolt.'}];
 const TITLES={M:['Commoner','Landowner','Chief','Baron','Count','Duke','King','Emperor'],F:['Commoner','Landowner','Chieftess','Baroness','Countess','Duchess','Queen','Empress'],O:['Commoner','Landowner','Chief','Baron','Count','Duke','Monarch','Emperor']};
 const REALM=['','Lands of','Village of','Barony of','County of','Duchy of','Kingdom of','Empire of'];
+const RANK_REW=[null,{g:50,rp:5},{g:150,rp:10},{g:300,rp:20},{g:800,rp:40},{g:2000,rp:70},{g:5000,rp:110},{g:15000,rp:180}];
+function rankRewards(){if(!S||S.rankPaid==null)return;while(S.rankPaid<S.rank){S.rankPaid++;const w=RANK_REW[S.rankPaid];if(!w)continue;S.gold+=w.g;S.rp+=w.rp;
+  const m=`🎖️ Rank reward for becoming ${RANKS[S.rankPaid].n}: +${fmt(w.g)} gold, +${w.rp} research points.`;log(m,'k');toast(m,'k')}}
 const RANKS=[
   {n:'Commoner',d:'No land or political influence'},
   {n:'Landowner',d:'Own a small piece of land',q:{land:1}},
@@ -557,7 +560,7 @@ function startGame(){
   CF.world=null;showGame();save();
 }
 function continueGame(){S=load();if(!S)return;showGame()}
-function migrate(){S.tech=S.tech||{};S.rp=S.rp||0;S.gear=S.gear||{};S.quests=S.quests||[];S.questWk=S.questWk||0;S.goals=S.goals||{};S.threats=S.threats||[];S.stats=Object.assign({quests:0,wins:0,warsWon:0,hordes:0},S.stats||{});if(S.army.cannon==null)S.army.cannon=0;S.council=S.council||{};S.edicts=S.edicts||{};S.ventures=S.ventures||[];S.companies=S.companies||0;S.tourneyCd=S.tourneyCd||0}
+function migrate(){if(S.rankPaid==null)S.rankPaid=S.rank||0;S.tech=S.tech||{};S.rp=S.rp||0;S.gear=S.gear||{};S.quests=S.quests||[];S.questWk=S.questWk||0;S.goals=S.goals||{};S.threats=S.threats||[];S.stats=Object.assign({quests:0,wins:0,warsWon:0,hordes:0},S.stats||{});if(S.army.cannon==null)S.army.cannon=0;S.council=S.council||{};S.edicts=S.edicts||{};S.ventures=S.ventures||[];S.companies=S.companies||0;S.tourneyCd=S.tourneyCd||0}
 function showGame(){migrate();$('create').hidden=true;$('game').hidden=false;$('dock').hidden=false;UI={tab:null,rival:null};window.scrollTo(0,0);render();showPending()}
 function restart(){wipe();S=null;$('evs').classList.remove('on');closeTab();$('game').hidden=true;$('dock').hidden=true;$('create').hidden=false;CF.world=null;renderCreate();window.scrollTo(0,0)}
 function restoreCk(){const c=load(CKEY);if(!c)return;S=c;save();$('evs').classList.remove('on');render();toast('Restored to the start of the season.','k')}
@@ -880,7 +883,7 @@ function showPending(){
   $('evBody').innerHTML=`<div class="evk">${c.k||'Event'}</div><h2>${c.t}</h2><p class="evx">${c.x}</p><div class="opts">${c.o.map((o,i)=>`<button class="opt ${o.pri?'pri':''}" ${o.dis?'disabled':''} onclick="choose(${i})"><b>${o.t}</b>${o.s?`<small>${o.s}</small>`:''}</button>`).join('')}</div>`;
   $('evs').classList.add('on');
 }
-function choose(i){const p=S.pending[0];if(!p)return;const o=CH[p.id](p.data).o[i];if(!o||o.dis)return;S.pending.shift();o.f();checkDeath();save();render();showPending()}
+function choose(i){const p=S.pending[0];if(!p)return;const o=CH[p.id](p.data).o[i];if(!o||o.dis)return;S.pending.shift();o.f();checkDeath();rankRewards();save();render();showPending()}
 function showOver(){
   const ck=!DIFF[S.diff].iron&&load(CKEY);
   $('evBody').innerHTML=`<div class="evk">The end of a dynasty</div><h2>House ${esc(S.family)} has fallen</h2><p class="evx">${esc(S.endText||'')}</p>
@@ -1062,7 +1065,7 @@ const A={
   educate(i){const k=S.kids[i],c=20*(S.rank+1);if(!k||!k.alive||k.age>=18)return;if(!need(10,c))return;const m=(lvl('university')?1.5:1)*(cnt('library')?1.5:1)*(S.edicts.schools?1.25:1);
     const a=pick(SKILLS),b=pick(SKILLS);k.st[a]=C(k.st[a]+Math.round(R(2,5)*m));k.st[b]=C(k.st[b]+Math.round(R(2,5)*m));say(`Tutors improve ${k.name}'s ${a} and ${b}.`,'g')}
 };
-function act(n,...a){if(!S||S.over||!A[n])return;A[n](...a);checkDeath();save();render();showPending()}
+function act(n,...a){if(!S||S.over||!A[n])return;A[n](...a);checkDeath();rankRewards();save();render();showPending()}
 
 /* ---------- main render ---------- */
 function bar(label,v,cls){return `<div class="bar"><div class="bl"><span>${label}</span><b>${Math.round(v)}%</b></div><div class="tr"><i class="${cls}" style="width:${C(v)}%"></i></div></div>`}
@@ -1096,7 +1099,7 @@ function nextHint(){const q=reqs(S.rank+1).find(q=>!q.ok);if(S.rank===0&&!S.land
 function advance(n){
   if(!S||S.over)return;if(S.pending.length)return showPending();
   const g0=S.gold;let i=0;
-  for(;i<n;i++){week();checkDeath();if(S.over||S.pending.length)break}
+  for(;i<n;i++){week();checkDeath();rankRewards();if(S.over||S.pending.length)break}
   save();render();toast(`Week ${S.week} · ${sg(S.gold-g0)} gold`,S.gold>=g0?'g':'b');window.scrollTo({top:0,behavior:'smooth'});showPending()
 }
 
@@ -1119,7 +1122,7 @@ kingdom(){
   let h=sec('Path to the throne')+'<div class="card">';
   if(S.rank>0)h+=`<div class="ds" style="padding:2px 2px 6px">✓ ${RANKS.slice(0,S.rank).map(r=>r.n).join(' · ')}</div>`;
   RANKS.forEach((r,i)=>{if(i<S.rank||i>S.rank+1)return;h+=`<div class="lad ${i===S.rank?'cur':''}"><div class="d">${i+1}</div><div><b>${r.n}</b><small>${r.d}</small></div></div>`;
-    if(i===S.rank+1&&r.q){h+='<div style="padding:4px 0 10px 36px">'+reqs(i).map(q=>`<div class="req"><span class="rn">${q.t}</span><span class="tr"><i class="${q.ok?'c-p':'c-l'}" style="width:${C(q.cur/q.need*100)}%"></i></span><span class="rv ${q.ok?'good':''}">${q.b?(q.ok?'✓':'✗'):fmt(q.cur)+' / '+fmt(q.need)}</span></div>`).join('')+
+    if(i===S.rank+1&&r.q){h+='<div style="padding:4px 0 10px 36px">'+(RANK_REW[i]?`<div class="ds" style="margin-bottom:4px">🎖️ Reward: +${fmt(RANK_REW[i].g)} gold, +${RANK_REW[i].rp} research points</div>`:'')+reqs(i).map(q=>`<div class="req"><span class="rn">${q.t}</span><span class="tr"><i class="${q.ok?'c-p':'c-l'}" style="width:${C(q.cur/q.need*100)}%"></i></span><span class="rv ${q.ok?'good':''}">${q.b?(q.ok?'✓':'✗'):fmt(q.cur)+' / '+fmt(q.need)}</span></div>`).join('')+
       (i>=2?`<button class="buy" style="width:100%;margin-top:8px" ${canClaim(i)?'':'disabled'} onclick="act('claim')">Claim title${r.cost?' · '+fmt(r.cost)+' gold':''}</button>`:'')+'</div>'}});
   if(S.rank+2<RANKS.length)h+=`<div class="ds" style="padding:6px 2px 2px">Then: ${RANKS.slice(S.rank+2).map(r=>r.n).join(' → ')}</div>`;
   h+='</div>';
