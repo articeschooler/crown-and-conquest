@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.6</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.7</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -1009,6 +1009,9 @@ function explore(){
 function dip(){if(S.rank<3){toast('Foreign courts only receive rulers of Baron rank or higher.','b');return false}return true}
 function bCost(k){const b=BLD[k],c=cnt(k),l=S.b[k]?S.b[k].l:1,m=(1+.3*c)*(1+.2*(l-1)),r={};for(const x in b.res)r[x]=Math.round(b.res[x]*m);return {g:Math.round(b.cost*m),r,w:Math.ceil(b.wk*(tech('masonry')?.75:1))}}
 function uCost(k){const b=BLD[k],c=cnt(k),l=S.b[k].l,m=.5*l*(1+.5*(c-1)),r={};for(const x in b.res)r[x]=Math.round(b.res[x]*m);return {g:Math.round(b.cost*m),r,w:Math.ceil(b.wk*(.5+l*.2)*(tech('masonry')?.75:1))}}
+// a bigger realm has room for more buildings: each extra territory, vassal and kingdom realm raises the limits
+function buildMult(){const v=S.rivals.filter(r=>r.alive&&r.vassal).length,m=S.rivals.filter(r=>r.alive&&r.member).length;return Math.min(6,1+.2*Math.max(0,S.terr-1)+.25*v+.5*m)}
+function maxOf(k){const b=BLD[k];return b.max<=1||b.wonder?b.max:Math.round(b.max*buildMult())}
 function slots(){return 2+Math.floor(S.rank/2)+(tech('admin')?1:0)}
 function slotsUsed(){return S.queue.filter(q=>!BLD[q.k].wonder).length}
 function wonderBusy(){return S.queue.some(q=>BLD[q.k].wonder)}
@@ -1141,7 +1144,7 @@ const A={
     if(r.rel<0)return say(`${r.name} refuses a match while relations are poor.`,'b');k.spouse=k.g==='M'?pick(FEMALE):pick(MALE);r.rel=Math.min(100,r.rel+30);
     if(r.rel>=50&&!r.ally&&!r.vassal){r.ally=true;say(`${k.name} marries ${k.spouse} of ${r.name}, sealing an alliance.`,'k')}else say(`${k.name} marries ${k.spouse} of ${r.name}.`,'g')},
   build(k){const b=BLD[k];if(S.rank<b.rank)return;if(b.wonder?wonderBusy():slotsUsed()>=slots())return toast(b.wonder?'Only one great work can be built at a time.':`All ${slots()} construction slots are busy.`,'b');
-    const q=S.queue.filter(x=>x.k===k&&!x.up).length;if(cnt(k)+q>=b.max)return toast('Maximum reached.','b');
+    const q=S.queue.filter(x=>x.k===k&&!x.up).length;if(cnt(k)+q>=maxOf(k))return toast(`Maximum of ${maxOf(k)} reached. Gain territories or kingdom realms to raise it.`,'b');
     const c=bCost(k);if(!resOk(c.r))return toast(`Needs ${resTxt(c.r)}.`,'b');if(!pay(c.g))return;for(const x in c.r)S.res[x]-=c.r[x];
     S.queue.push({k,w:c.w,t:c.w,up:false});spend('Construction',c.g);say(`Construction of a ${b.n.toLowerCase()} begins (${c.w} wk).`,'g')},
   upgrade(k){const b=BLD[k];if(b.wonder||!S.b[k]||S.b[k].l>=10)return;if(slotsUsed()>=slots())return toast(`All ${slots()} construction slots are busy.`,'b');
@@ -1326,18 +1329,18 @@ diplomacy(){
   return h},
 build(){
   if(!S.settled)return note('You need a settlement before you can build. Found one from the Kingdom menu.');
-  let h=sec(`Construction · ${slotsUsed()} / ${slots()} slots${wonderBusy()?' · great work underway':''}`);
+  const bm=buildMult();let h=(bm>1?`<div class="note" style="margin-top:10px">🗺️ Your realm's size raises building limits ×${bm.toFixed(2)} (${S.terr} territories, ${S.rivals.filter(r=>r.alive&&r.vassal).length} vassals, ${S.rivals.filter(r=>r.alive&&r.member).length} kingdom realms)</div>`:'')+sec(`Construction · ${slotsUsed()} / ${slots()} slots${wonderBusy()?' · great work underway':''}`);
   h+=S.queue.length?'<div class="card">'+S.queue.map(q=>`<div class="req"><span class="rn">${BLD[q.k].ico} ${BLD[q.k].n}${q.up?' ↑':''}</span><span class="tr"><i class="c-l" style="width:${(1-q.w/q.t)*100}%"></i></span><span class="rv">${q.w} wk</span></div>`).join('')+'</div>':note('No construction underway.');
   h+=sec('Buildings')+'<div class="list">';
   for(const k in BLD){if(BLD[k].wonder)continue;const b=BLD[k],c=cnt(k),l=S.b[k]?S.b[k].l:0,lock=S.rank<b.rank;
     let btns='';
     if(!lock){const bc=bCost(k),qd=S.queue.filter(x=>x.k===k&&!x.up).length;
-      if(c+qd<b.max)btns+=`<button class="buy" ${S.gold<bc.g||!resOk(bc.r)||slotsUsed()>=slots()?'disabled':''} onclick="act('build','${k}')">${c?'+1':'Build'}</button>`;
+      if(c+qd<maxOf(k))btns+=`<button class="buy" ${S.gold<bc.g||!resOk(bc.r)||slotsUsed()>=slots()?'disabled':''} onclick="act('build','${k}')">${c?'+1':'Build'}</button>`;
       if(c&&l<10){const uc=uCost(k);btns+=`<button class="ghost" ${S.gold<uc.g||!resOk(uc.r)||slotsUsed()>=slots()||S.queue.some(x=>x.k===k&&x.up)?'disabled':''} onclick="act('upgrade','${k}')">Lv ${l+1}</button>`}}
     const bc=bCost(k),uc=c?uCost(k):null;
-    const qd=S.queue.filter(x=>x.k===k&&!x.up).length,why=lock?'':c+qd>=b.max?`Maximum of ${b.max} reached${l<10?'. Upgrade it instead':''}`:slotsUsed()>=slots()?'All construction slots are busy':missing(bc);
+    const qd=S.queue.filter(x=>x.k===k&&!x.up).length,why=lock?'':c+qd>=maxOf(k)?`Maximum of ${maxOf(k)} reached${l<10?'. Upgrade it, or gain more land to raise the limit':'. Gain more land to raise the limit'}`:slotsUsed()>=slots()?'All construction slots are busy':missing(bc);
     const ds=lock?`🔒 Unlocks at ${RANKS[b.rank].n}`:`${b.d}<br>Build ${fmt(bc.g)}g${resTxt(bc.r)?' + '+resTxt(bc.r):''} · ${bc.w} wk${uc&&l<10?` · Upgrade ${fmt(uc.g)}g${resTxt(uc.r)?' + '+resTxt(uc.r):''}`:''}${why?`<br><span class="bad">${why}</span>`:''}`;
-    h+=`<div class="row"><div class="ico">${b.ico}</div><div class="info"><div class="nm">${b.n}${c?`<span class="ct">×${c} · Lv ${l}</span>`:''}</div><div class="ds">${ds}</div></div><div class="bb">${btns}</div></div>`}
+    h+=`<div class="row"><div class="ico">${b.ico}</div><div class="info"><div class="nm">${b.n}${c||!lock?`<span class="ct">${c} / ${maxOf(k)}${c?` · Lv ${l}`:''}</span>`:''}</div><div class="ds">${ds}</div></div><div class="bb">${btns}</div></div>`}
   h+='</div>'+sec('Great works')+'<div class="list">';
   for(const k in BLD){const b=BLD[k];if(!b.wonder)continue;const done=cnt(k)>0,q=S.queue.some(x=>x.k===k),lock=S.rank<b.rank,bc=bCost(k);
     h+=row(b.ico,b.n+(done?'<span class="ct">Built</span>':q?'<span class="ct">Under construction</span>':''),lock?`🔒 Unlocks at ${RANKS[b.rank].n}<br>${b.d}`:`${b.d}${done?'':`<br>${fmt(bc.g)}g + ${resTxt(bc.r)} · ${bc.w} wk`}${!done&&!q&&(wonderBusy()||missing(bc))?`<br><span class="bad">${wonderBusy()?'Another great work is underway':missing(bc)}</span>`:''}`,done||q||lock?'':'Build',`act('build','${k}')`,S.gold<bc.g||!resOk(bc.r)||wonderBusy())}
