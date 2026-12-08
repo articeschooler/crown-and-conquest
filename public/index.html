@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.0</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.1</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -292,6 +292,9 @@ function nDisc(r,k){let d=r.member?.35:clamp(r.rel/100*.3,0,.3)+(r.trade?.1:0)+(
 function canNTrade(r){return r.alive&&!r.war&&(r.member||r.vassal||r.rel>=10)}
 // each mine level sells the ore you don't keep: stone, iron and a little silver and copper, at today's market prices
 function oreIncome(){const L=lvl('mine');if(!L)return 0;return L*(5*price('stone')+3*price('iron')+65)*(1+.04*Math.max(0,cnt('mine')-1))*(bgIs('Blacksmith')?1.25:1)}
+const ql=v=>v===-1?'MAX':'×'+v;
+function buyLots(perLot){const m=UI.mq||1;return m===-1?Math.max(1,Math.min(100000,Math.floor(S.gold/Math.max(.01,perLot)))):m}
+function maxRecruit(k){const u=UNITS[k];let mx=Math.floor(S.gold/uCostG(k));mx=Math.min(mx,Math.floor((S.pop-10)/(u.crew||1)));if(k!=='militia')mx=Math.min(mx,trainCap()-inTraining());for(const r of ['iron','horses','wood'])if(u[r])mx=Math.min(mx,Math.floor(S.res[r]/u[r]));return Math.max(0,mx)}
 function bgIs(b){return S&&S.bg===b}
 function uCostG(k){return Math.round(UNITS[k].cost*(bgIs('Blacksmith')&&['heavy','knights','siege','cannon'].includes(k)?.8:1))}
 function buyM(){return bgIs('Merchant')?.85:1}
@@ -330,7 +333,7 @@ const BLD={
   hospital:{n:'Hospital',ico:'⚕️',cost:1500,wk:8,res:{wood:50,stone:50},rank:4,max:3,d:'Lower mortality, makes medicine'},
   walls:{n:'Stone walls',ico:'🧱',cost:2000,wk:10,res:{stone:200},rank:3,max:1,d:'+25% defense per level'},
   castle:{n:'Castle',ico:'🏰',cost:5000,wk:20,res:{stone:300,wood:100},rank:5,max:1,d:'Defense, stability, +300 capacity'},
-  university:{n:'University',ico:'🎓',cost:8000,wk:24,res:{stone:150,wood:100},rank:5,max:1,d:'Smarter rulers and heirs'},
+  university:{n:'University',ico:'🎓',cost:8000,wk:24,res:{stone:150,wood:100},rank:5,max:3,d:'+12 research per week per level, smarter rulers and heirs'},
   palace:{n:'Royal palace',ico:'👑',cost:15000,wk:32,res:{stone:500,luxury:20},rank:6,max:1,d:'Prestige, legitimacy, +1,000 capacity'},
   cathedral:{n:'Grand cathedral',ico:'⛪',cost:6000,wk:16,res:{stone:300},rank:4,max:1,wonder:1,d:'+6 happiness, +4 stability, legitimacy grows every week'},
   library:{n:'Great library',ico:'📚',cost:7000,wk:18,res:{wood:150,stone:150},rank:4,max:1,wonder:1,d:'+intelligence and stewardship over time, heirs learn 50% faster'},
@@ -471,7 +474,7 @@ function techCount(){return Object.keys(S.tech||{}).length}
 function techLock(t){if(S.rank<t.rank)return `🔒 ${RANKS[t.rank].n}`;if((S.age||0)<(t.age||0))return `🔒 ${AGES[t.age].n}`;return ''}
 function upow(k){let p=UNITS[k].pow;if(k==='archers'&&tech('longbow'))p+=1.5;if(k==='cavalry'&&tech('stirrup'))p+=3;if(k==='knights'&&tech('stirrup'))p+=4;if(k==='siege'&&tech('engineering'))p*=2;return p}
 function inj(){return (S.gear&&S.gear.plate)?.35:(S.gear&&S.gear.chain)?.6:1}
-function rpWeek(){if(!S.settled)return 0;return (1+st().intelligence/25+lvl('university')*4+cnt('library')*3+(S.edicts&&S.edicts.schools?2:0))*(tech('printing')?1.3:1)}
+function rpWeek(){if(!S.settled)return 0;return (1+st().intelligence/25+lvl('university')*12+cnt('library')*3+(S.edicts&&S.edicts.schools?2:0))*(tech('printing')?1.3:1)}
 function breach(){return (S.army.siege||0)*(tech('engineering')?2:1)+(S.army.cannon||0)*4}
 function inTraining(){return S.training.reduce((a,t)=>a+(t.k==='militia'?0:t.n),0)}
 function trainCap(){return lvl('barracks')*20}
@@ -1030,7 +1033,7 @@ const A={
     r.power+=c*.15;r.rel=Math.min(100,r.rel+15);
     if(Math.random()<.65){const p=R(400,1000)+Math.round(c*.1);r.terr++;r.pop+=p;say(`💰 With your gold, ${r.name} expands into new lands. It now holds ${r.terr} territories, and your kingdom grows with it.`,'k')}
     else say(`💰 ${r.name} uses your gold to strengthen its army.`,'g')},
-  nbuy(id,k){const r=S.rivals[id];if(!dip()||!canNTrade(r))return toast('They will only trade with you on friendly terms (relations 10+).','b');const e=RES.find(x=>x[0]===k),m=UI.mq||1,q=e[3]*m,c=Math.ceil(price(k)*q*(1-nDisc(r,k))*buyM());
+  nbuy(id,k){const r=S.rivals[id];if(!dip()||!canNTrade(r))return toast('They will only trade with you on friendly terms (relations 10+).','b');const e=RES.find(x=>x[0]===k),m=buyLots(price(k)*e[3]*(1-nDisc(r,k))*buyM()),q=e[3]*m,c=Math.ceil(price(k)*q*(1-nDisc(r,k))*buyM());
     if(!pay(c))return;S.res[k]+=q;spend('Foreign trade',c);if(!r.member)r.rel=Math.min(100,r.rel+.5);toast(`Bought ${fmt(q)} ${e[2].toLowerCase()} from ${r.name} for ${fmt(c)} gold.`,'g')},
   rename(id){const r=S.rivals[id];if(!r||!r.member)return;const el=$('rn'+id),n=cleanName(el&&el.value);if(n.length<2)return toast('Enter a name of at least 2 letters.','b');
     if(S.rivals.some(x=>x!==r&&x.name===n)||n===S.home)return toast('Another realm already has that name.','b');const o=r.name;r.name=n;say(`📜 ${o} is renamed ${n}.`,'g')},
@@ -1048,9 +1051,9 @@ const A={
   borrow(){if(S.loan)return;const a=300*(S.rank+1);S.gold+=a;S.loan={amt:a,pay:Math.ceil(a*1.25/26),left:26};say(`You borrow ${fmt(a)} gold from moneylenders.`,'k')},
   repay(){if(!S.loan)return;if(!pay(S.loan.pay*S.loan.left))return;S.loan=null;say('You repay your debt in full.','g')},
   setq(w,v){UI[w]=v},
-  buy(k){const e=RES.find(x=>x[0]===k),m=UI.mq||1,q=e[3]*m,c=Math.ceil(price(k)*q*buyM());if(!pay(c))return;S.res[k]+=q;S.px[k]=Math.min(2,S.px[k]*(1+.03*Math.sqrt(m)));spend('Market purchases',c);toast(`Bought ${fmt(q)} ${e[2].toLowerCase()} for ${fmt(c)} gold.`,'g')},
-  sell(k){const e=RES.find(x=>x[0]===k),m=Math.min(UI.mq||1,Math.floor(S.res[k]/e[3]));if(m<1)return toast('Not enough to sell.','b');const q=e[3]*m,g=Math.floor(price(k)*q*sellM());S.res[k]-=q;S.gold+=g;S.px[k]=Math.max(.5,S.px[k]*(1-.03*Math.sqrt(m)));toast(`Sold ${fmt(q)} ${e[2].toLowerCase()} for ${fmt(g)} gold.`,'g')},
-  recruit(k,n){const u=UNITS[k];if(!u.ok())return;
+  buy(k){const e=RES.find(x=>x[0]===k),m=buyLots(price(k)*e[3]*buyM()),q=e[3]*m,c=Math.ceil(price(k)*q*buyM());if(!pay(c))return;S.res[k]+=q;S.px[k]=Math.min(2,S.px[k]*(1+.03*Math.sqrt(m)));spend('Market purchases',c);toast(`Bought ${fmt(q)} ${e[2].toLowerCase()} for ${fmt(c)} gold.`,'g')},
+  sell(k){const e=RES.find(x=>x[0]===k),all=Math.floor(S.res[k]/e[3]),m=UI.mq===-1?all:Math.min(UI.mq||1,all);if(m<1)return toast('Not enough to sell.','b');const q=e[3]*m,g=Math.floor(price(k)*q*sellM());S.res[k]-=q;S.gold+=g;S.px[k]=Math.max(.5,S.px[k]*(1-.03*Math.sqrt(m)));toast(`Sold ${fmt(q)} ${e[2].toLowerCase()} for ${fmt(g)} gold.`,'g')},
+  recruit(k,n){const u=UNITS[k];if(!u.ok())return;if(n===-1)n=Math.max(1,maxRecruit(k));
     {let mx=Math.floor(S.gold/uCostG(k));mx=Math.min(mx,Math.floor((S.pop-10)/(u.crew||1)));if(k!=='militia')mx=Math.min(mx,trainCap()-inTraining());for(const r of ['iron','horses','wood'])if(u[r])mx=Math.min(mx,Math.floor(S.res[r]/u[r]));
      if(mx>=1&&mx<n){toast(`Only ${mx} could be recruited right now.`,'k');n=mx}}const crew=(u.crew||1)*n;
     if(S.pop-crew<10)return toast('Not enough citizens to recruit.','b');
@@ -1058,7 +1061,7 @@ const A={
     for(const r of ['iron','horses','wood'])if(u[r]&&S.res[r]<u[r]*n)return toast(`Needs ${u[r]*n} ${r}.`,'b');
     const c=uCostG(k)*n;if(!pay(c))return;for(const r of ['iron','horses','wood'])if(u[r])S.res[r]-=u[r]*n;
     S.pop-=crew;S.training.push({k,n,w:u.wk});spend('Recruitment',c);say(`${n} ${u.n.toLowerCase()} begin training (${u.wk} wk).`,'g')},
-  disband(k){const u=UNITS[k],n=Math.min((k==='siege'||k==='cannon')?Math.max(1,(UI.rq||5)/5):(UI.rq||5),S.army[k]);if(!n)return;S.army[k]-=n;S.pop+=n*(u.crew||1);toast(`Disbanded ${n} ${u.n.toLowerCase()}.`)},
+  disband(k){const u=UNITS[k],q=UI.rq||5,n=q===-1?S.army[k]:Math.min((k==='siege'||k==='cannon')?Math.max(1,q/5):q,S.army[k]);if(!n)return;S.army[k]-=n;S.pop+=n*(u.crew||1);toast(`Disbanded ${n} ${u.n.toLowerCase()}.`)},
   drill(){if(!soldiers())return toast('You have no soldiers.','b');if(!use(15))return;S.exp=Math.min(100,S.exp+3);S.fatigue=C(S.fatigue+8);gain('leadership',.3);say('Your troops drill hard. Experience +3.','g')},
   inspect(){if(!soldiers())return toast('You have no soldiers.','b');if(!use(10))return;S.morale=C(S.morale+5);gain('leadership',.5);say('You inspect the troops. Morale rises.','g')},
   plan(){if(!use(15))return;gain('strategy',R(1,2));say('You pore over maps and plan campaigns.','g')},
@@ -1211,9 +1214,9 @@ military(){
   h+=sec('Orders')+'<div class="list">'+row('🎯','Drill troops','+experience, +fatigue',en(15),"act('drill')",!sol||S.energy<15)+row('🎖️','Inspect the troops','+morale, +leadership',en(10),"act('inspect')",!sol||S.energy<10)+row('🗺️','Plan campaigns','+strategy',en(15),"act('plan')",S.energy<15)+
     row('💰','Hire mercenaries','20 sellswords now · 250 gold · 5 G/wk each','250 g',"act('hireMercs')",S.gold<250)+(S.mercs?row('🚪','Dismiss mercenaries',`${S.mercs} sellswords cost ${S.mercs*5} G/wk`,'Dismiss',"act('dismissMercs')",false,'red'):'')+'</div>';
   h+=sec(`Recruit · training ${inTraining()} / ${trainCap()}`)+note('Every troop type has its own power. 5 infantry (3 each = 15) beat 10 militia (1 each = 10). Cheap troops also die first in battle, so elite units last much longer.')+'<div class="list">';
-  const RQ=[5,25,50,100],rq=UI.rq||5;h+=`<div class="seg" style="margin-bottom:8px">${RQ.map(v=>`<button class="${rq===v?'on':''}" onclick="act('setq','rq',${v})">×${v}</button>`).join('')}</div>`;
-  for(const k in UNITS){const u=UNITS[k],ok=u.ok(),b=(k==='siege'||k==='cannon')?Math.max(1,rq/5):rq,b2=0,ex=['iron','horses','wood'].filter(r=>u[r]).map(r=>`${u[r]} ${r}`).join(', ');
-    h+=`<div class="row"><div class="ico">${u.ico}</div><div class="info"><div class="nm">${u.n}<span class="ct">${S.army[k]}</span></div><div class="ds">${ok?`${uCostG(k)}g${ex?' + '+ex:''} each · ${u.wk} wk · <b>⚔ ${upow(k)} power each</b> · ${u.wage} G/wk`:'🔒 '+u.why}</div></div><div class="bb">${ok?`<button class="buy" ${S.gold<uCostG(k)*b?'disabled':''} onclick="act('recruit','${k}',${b})">+${b}</button>${b2?`<button class="buy" ${S.gold<u.cost*b2?'disabled':''} onclick="act('recruit','${k}',${b2})">+${b2}</button>`:''}`:''}${S.army[k]?`<button class="ghost" onclick="act('disband','${k}')">−${Math.min(b,S.army[k])}</button>`:''}</div></div>`}
+  const RQ=[5,25,50,100,-1],rq=UI.rq||5;h+=`<div class="seg" style="margin-bottom:8px">${RQ.map(v=>`<button class="${rq===v?'on':''}" onclick="act('setq','rq',${v})">${ql(v)}</button>`).join('')}</div>`;
+  for(const k in UNITS){const u=UNITS[k],ok=u.ok(),b=rq===-1?-1:(k==='siege'||k==='cannon')?Math.max(1,rq/5):rq,mxr=ok?maxRecruit(k):0,b2=0,ex=['iron','horses','wood'].filter(r=>u[r]).map(r=>`${u[r]} ${r}`).join(', ');
+    h+=`<div class="row"><div class="ico">${u.ico}</div><div class="info"><div class="nm">${u.n}<span class="ct">${S.army[k]}</span></div><div class="ds">${ok?`${uCostG(k)}g${ex?' + '+ex:''} each · ${u.wk} wk · <b>⚔ ${upow(k)} power each</b> · ${u.wage} G/wk`:'🔒 '+u.why}</div></div><div class="bb">${ok?`<button class="buy" ${(b===-1?mxr<1:S.gold<uCostG(k)*b)?'disabled':''} onclick="act('recruit','${k}',${b})">+${b===-1?fmt(mxr):b}</button>${b2?`<button class="buy" ${S.gold<u.cost*b2?'disabled':''} onclick="act('recruit','${k}',${b2})">+${b2}</button>`:''}`:''}${S.army[k]?`<button class="ghost" onclick="act('disband','${k}')">−${b===-1?fmt(S.army[k]):Math.min(b,S.army[k])}</button>`:''}</div></div>`}
   h+='</div>';
   if(S.training.length)h+=sec('In training')+'<div class="card">'+S.training.map(t=>kv(`${UNITS[t.k].ico} ${t.n} ${UNITS[t.k].n.toLowerCase()}`,`${t.w} wk left`)).join('')+'</div>';
   return h},
@@ -1227,8 +1230,8 @@ economy(){
     for(const k in VENT){const u=VENT[k],lock=S.rank<u.rank;h+=row(u.ico,u.n+(k==='company'&&S.companies?`<span class="ct">${S.companies} held</span>`:''),lock?`🔒 Unlocks at ${RANKS[u.rank].n}`:`${u.d} · ${u.wk} weeks`,lock?'':fmt(u.cost)+' g',`act('venture','${k}')`,S.gold<u.cost||S.ventures.length>=3)}
     h+='</div>';if(S.ventures.length)h+='<div class="card" style="margin-top:8px">'+S.ventures.map(v=>`<div class="req"><span class="rn">${VENT[v.k].ico} ${VENT[v.k].n.replace('Charter a ','')}</span><span class="tr"><i class="c-l" style="width:${(1-v.w/v.t)*100}%"></i></span><span class="rv">${v.w} wk</span></div>`).join('')+'</div>'}
   h+=sec('Credit')+'<div class="list">'+(S.loan?row('🏦','Outstanding loan',`${S.loan.pay} G/wk for ${S.loan.left} more weeks`,`Repay ${fmt(S.loan.pay*S.loan.left)}`,"act('repay')",S.gold<S.loan.pay*S.loan.left):row('🏦','Borrow from moneylenders',`${fmt(300*(S.rank+1))} gold now, repay 25% interest over 26 weeks`,'Borrow',"act('borrow')"))+'</div>';
-  const mq=UI.mq||1;h+=sec(`Resources & market · ${SEASONS[seas()]}`)+`<div class="seg" style="margin-bottom:8px">${[1,10,50].map(v=>`<button class="${mq===v?'on':''}" onclick="act('setq','mq',${v})">×${v}</button>`).join('')}</div><div class="list">`;
-  for(const[k,i,n,lot]of RES){const p=price(k),q=lot*mq,c=Math.ceil(p*q*buyM());h+=`<div class="row"><div class="ico">${i}</div><div class="info"><div class="nm">${n}<span class="ct">${fmt(S.res[k])}</span></div><div class="ds">${p<1?p.toFixed(2):p.toFixed(1)} G each · ${fmt(q)} per trade</div></div><div class="bb"><button class="buy" ${S.gold<c?'disabled':''} onclick="act('buy','${k}')">Buy ${fmt(c)}</button><button class="ghost" ${S.res[k]<lot?'disabled':''} onclick="act('sell','${k}')">Sell</button></div></div>`}
+  const mq=UI.mq||1;h+=sec(`Resources & market · ${SEASONS[seas()]}`)+`<div class="seg" style="margin-bottom:8px">${[1,10,50,-1].map(v=>`<button class="${mq===v?'on':''}" onclick="act('setq','mq',${v})">${ql(v)}</button>`).join('')}</div><div class="list">`;
+  for(const[k,i,n,lot]of RES){const p=price(k),q=lot*buyLots(p*lot*buyM()),c=Math.ceil(p*q*buyM());h+=`<div class="row"><div class="ico">${i}</div><div class="info"><div class="nm">${n}<span class="ct">${fmt(S.res[k])}</span></div><div class="ds">${p<1?p.toFixed(2):p.toFixed(1)} G each · ${fmt(q)} per trade</div></div><div class="bb"><button class="buy" ${S.gold<c?'disabled':''} onclick="act('buy','${k}')">Buy ${fmt(c)}</button><button class="ghost" ${S.res[k]<lot?'disabled':''} onclick="act('sell','${k}')">Sell</button></div></div>`}
   h+='</div>';
   if(S.lastFood)h+=note(`Food last week: +${fmt(S.lastFood.p)} produced, −${fmt(S.lastFood.c)} eaten. Winter cuts farm output to a quarter, so stock up in autumn.`);
   return h},
@@ -1246,8 +1249,8 @@ diplomacy(){
         `<div class="row"><div class="ico">✏️</div><div class="info"><div class="nm">Rename this realm</div><input class="rn" id="rn${r.id}" maxlength="24" placeholder="${r.name}" autocomplete="off"></div><button class="buy" onclick="act('rename',${r.id})">Rename</button></div>`+
         row('🏰','Absorb completely',`${fmt(ac)} gold · it stops being a separate realm; its lands, people, treasury and part of its army merge into your own`,en(15),`act('absorb',${r.id})`,S.energy<15||S.gold<ac)+'</div>';
       return h+(()=>{if(!canNTrade(r))return sec('Trade')+note('They will only sell to you once relations reach 10, or if they are your vassal or ally.');const mq=UI.mq||1;
-      return sec(`Trade with ${r.name} · their specialty: ${specOf(r)}`)+`<div class="seg" style="margin-bottom:6px">${[1,10,50].map(v=>`<button class="${mq===v?'on':''}" onclick="act('setq','mq',${v})">×${v}</button>`).join('')}</div><div class="list">`+
-      RES.map(([k,i,n,lot])=>{const q=lot*mq,d=nDisc(r,k),c=Math.ceil(price(k)*q*(1-d)*buyM()),mk=Math.ceil(price(k)*q*buyM());return row(i,n+(specOf(r)===k?'<span class="ct">★ specialty</span>':''),`${fmt(q)} for ${fmt(c)} g · market ${fmt(mk)} g · <span class="good">${Math.round(d*100)}% off</span>`,`Buy ${fmt(c)}`,`act('nbuy',${r.id},'${k}')`,S.gold<c)}).join('')+'</div>'})()}
+      return sec(`Trade with ${r.name} · their specialty: ${specOf(r)}`)+`<div class="seg" style="margin-bottom:6px">${[1,10,50,-1].map(v=>`<button class="${mq===v?'on':''}" onclick="act('setq','mq',${v})">${ql(v)}</button>`).join('')}</div><div class="list">`+
+      RES.map(([k,i,n,lot])=>{const d=nDisc(r,k),q=lot*buyLots(price(k)*lot*(1-d)*buyM()),c=Math.ceil(price(k)*q*(1-d)*buyM()),mk=Math.ceil(price(k)*q*buyM());return row(i,n+(specOf(r)===k?'<span class="ct">★ specialty</span>':''),`${fmt(q)} for ${fmt(c)} g · market ${fmt(mk)} g · <span class="good">${Math.round(d*100)}% off</span>`,`Buy ${fmt(c)}`,`act('nbuy',${r.id},'${k}')`,S.gold<c)}).join('')+'</div>'})()}
     h+=sec('Actions')+'<div class="list">';
     if(r.war)h+=note('You are at war. Fight battles, lay sieges, or sue for peace from the Military menu.');
     else{
@@ -1270,8 +1273,8 @@ diplomacy(){
     if(r.spy>0)h+=row('🔥','Sabotage','80 gold · weaken their army',en(20),`act('sabotage',${r.id})`,S.energy<20||S.gold<80);
     if(!r.war)h+=row('⚔️','Declare war',(r.ally||r.rel>20?'No just cause: −10 legitimacy':'−3 legitimacy')+` · they are ${cmp(r.power,myP)}`,en(20),`act('war',${r.id})`,S.energy<20,'red');
     return h+'</div>'+(()=>{if(!canNTrade(r))return sec('Trade')+note('They will only sell to you once relations reach 10, or if they are your vassal or ally.');const mq=UI.mq||1;
-      return sec(`Trade with ${r.name} · their specialty: ${specOf(r)}`)+`<div class="seg" style="margin-bottom:6px">${[1,10,50].map(v=>`<button class="${mq===v?'on':''}" onclick="act('setq','mq',${v})">×${v}</button>`).join('')}</div><div class="list">`+
-      RES.map(([k,i,n,lot])=>{const q=lot*mq,d=nDisc(r,k),c=Math.ceil(price(k)*q*(1-d)*buyM()),mk=Math.ceil(price(k)*q*buyM());return row(i,n+(specOf(r)===k?'<span class="ct">★ specialty</span>':''),`${fmt(q)} for ${fmt(c)} g · market ${fmt(mk)} g · <span class="good">${Math.round(d*100)}% off</span>`,`Buy ${fmt(c)}`,`act('nbuy',${r.id},'${k}')`,S.gold<c)}).join('')+'</div>'})()}
+      return sec(`Trade with ${r.name} · their specialty: ${specOf(r)}`)+`<div class="seg" style="margin-bottom:6px">${[1,10,50,-1].map(v=>`<button class="${mq===v?'on':''}" onclick="act('setq','mq',${v})">${ql(v)}</button>`).join('')}</div><div class="list">`+
+      RES.map(([k,i,n,lot])=>{const d=nDisc(r,k),q=lot*buyLots(price(k)*lot*(1-d)*buyM()),c=Math.ceil(price(k)*q*(1-d)*buyM()),mk=Math.ceil(price(k)*q*buyM());return row(i,n+(specOf(r)===k?'<span class="ct">★ specialty</span>':''),`${fmt(q)} for ${fmt(c)} g · market ${fmt(mk)} g · <span class="good">${Math.round(d*100)}% off</span>`,`Buy ${fmt(c)}`,`act('nbuy',${r.id},'${k}')`,S.gold<c)}).join('')+'</div>'})()}
   let h=S.rank<3?note('Foreign kings ignore commoners and minor lords. Reach the rank of Baron to open diplomacy.'):'';
   h+=sec('Realms of '+S.world)+'<div class="list">';
   S.rivals.filter(r=>r.alive).forEach(r=>{h+=`<button class="row" onclick="act('view',${r.id})"><div class="ico">🏰</div><div class="info"><div class="nm">${r.name}</div><div class="ds">${r.g==='F'?'Queen':'King'} ${r.ruler} · ${cmp(r.power,myP)} · rel ${Math.round(r.rel)}</div><div style="margin-top:5px">${chips(r)}</div></div><span class="mu">›</span></button>`});
