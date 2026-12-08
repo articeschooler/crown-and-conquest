@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.2</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.3</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -556,8 +556,11 @@ function riseRealm(){
   const how=fallen.length&&Math.random()<.6?`survivors of fallen ${pick(fallen).name} rally behind ${ru}`:pick([`the warlord ${ru} unites the hill clans`,`rebels crown ${ru} in a frontier town`,`the merchant prince ${ru} declares independence`,`${ru}, a bastard of old royal blood, claims a crown`]);
   log(`👑 A new realm rises: the Kingdom of ${n}. ${how[0].toUpperCase()+how.slice(1)}.`,'k');
 }
-function genLand(){const k=pick(LANDK),sc=(1+S.year*0.12)*DIFF[S.diff].enemy;
-  return {name:pick(LANDN),kind:k[0],ico:k[1],pop:Math.round(R(30,180)*(1+S.year*0.08)),def:Math.round(R(15,70)*sc)}}
+// unclaimed villages grow with your standing: ~100-200 people early, 500-1,000 mid game, 5,000-10,000 late
+function genLand(){const k=pick(LANDK),d=DIFF[S.diff].enemy,tier=S.rank>=5?2:S.rank>=3?1:0;
+  const pop=tier===2?R(5000,10000):tier===1?R(500,1000):R(100,200);
+  const def=tier===0?R(15,70)*(1+S.year*.05)*d:Math.max(tier===2?600:120,armyPower()*(tier===2?R(40,80):R(25,60))/100)*d;
+  return {name:pick(LANDN),kind:k[0],ico:k[1],pop,def:Math.round(def)}}
 function mkPerson(g,age,pa,pb){const s={};for(const[k]of STATS){if(k==='reputation'||k==='legitimacy'||k==='dread'){s[k]=0;continue}
   s[k]=pa?C(Math.round(((pa[k]||20)+((pb&&pb[k])||20))/4+R(0,20))):R(10,35)}
   s.health=R(72,96);s.fertility=R(30,90);
@@ -648,6 +651,7 @@ function fight(enemy,o){
   if(o.def){me*=defMult()*(1+0.5*S.army.archers/Math.max(1,soldiers()));S.rivals.forEach(r=>{if(r.alive&&r.ally&&!r.war)me+=r.power*0.12})}
   else S.rivals.forEach(r=>{if(r.alive&&r.ally&&!r.war)me+=r.power*0.05});
   if(me>0)me+=levies()*(o.def?1.2:1);
+  if(me>0&&o.vs)helpers(o.vs).forEach(a=>{me+=a.power*.3});
   if(me<=0)return {win:false,eLoss:0,lost:0,killed:0};
   const troops=()=>soldiers()+(S.army.siege||0)+(S.army.cannon||0),before=troops(),pre={...S.army,mercs:S.mercs};
   const a=me*R(85,115)/100,b=Math.max(1,enemy)*R(85,115)/100,win=a>=b,close=Math.min(a,b)/Math.max(a,b);
@@ -671,7 +675,9 @@ function damageBuilding(src){const ks=Object.keys(S.b).filter(k=>!BLD[k].wonder)
   if(b.c>1)b.c--;else if(b.l>1)b.l--;else delete S.b[k];log(`${src} ${b.c>=1&&S.b[k]?'damaged':'destroyed'} your ${BLD[k].n.toLowerCase()}.`,'b')}
 function startWar(r,byMe){if(r.member||!r.alive)return;r.war=true;r.ws=0;r.ww=0;r.ally=false;r.trade=false;r.vassal=false;r.rel=Math.min(r.rel,-50);
   if(byMe)log(`You declare war on the Kingdom of ${r.name}!`,'k');else{log(`The Kingdom of ${r.name} has declared war on you!`,'b');toast(`⚔️ ${r.name} has declared war on you!`,'b')}}
-function endWar(r){r.war=false;r.ws=0;r.ww=0}
+function endWar(r){r.war=false;r.ws=0;r.ww=0;r.joined=[]}
+function helpers(r){return (r.joined||[]).map(i=>S.rivals[i]).filter(a=>a&&a.alive&&!a.war&&(a.ally||a.member||a.vassal))}
+function callable(r){return S.rivals.filter(a=>a.alive&&a!==r&&!a.war&&(a.ally||a.member||a.vassal)&&!(r.joined||[]).includes(a.id))}
 function forcedPeace(r){endWar(r);r.rel=-30;gain('legitimacy',-15);
   if(S.terr>1){const lp=Math.round(S.pop/S.terr);S.terr--;S.pop-=lp;r.terr++;r.pop+=lp;log(`Defeated, you cede a territory and ${fmt(lp)} subjects to ${r.name}.`,'b')}
   else{const g=Math.round(S.gold*.4);S.gold-=g;log(`Defeated, you pay ${fmt(g)} gold to ${r.name} for peace.`,'b')}}
@@ -752,6 +758,8 @@ function week(){
     if(S.rank>=3&&!r.war&&!r.ally&&!r.vassal&&!r.member){const p=(r.rel<-30?.008:r.rel<0?.002:.0005)*(r.trait==='Aggressive'?2:1)*(r.power>myPow*1.3?2:.4)*d.enemy;if(Math.random()<p)startWar(r,false)}
     if(r.vassal){r.rel=clamp(r.rel-.05,-100,100);if(r.rel<-40&&r.power>myPow*.9&&Math.random()<.01){r.vassal=false;startWar(r,false);log(`Your vassal ${r.name} rises in rebellion!`,'b')}}
     if(r.war){r.ww++;
+      const hp=helpers(r);r.joined=hp.map(a=>a.id);
+      hp.forEach(a=>{const dmg=a.power*R(3,8)/100;r.power=Math.max(20,r.power-dmg*.5);a.power=Math.max(20,a.power-dmg*.3);r.ws=Math.min(100,r.ws+1);if(Math.random()<.25)log(`${a.name}'s army strikes ${r.name} on your behalf.`,'g')});
       if(Math.random()<.3){const e=r.power*R(25,55)/100*(seas()===3?.85:1),res=fight(e,{def:true});r.power=Math.max(20,r.power-e*res.eLoss);
         if(res.win){r.ws+=10;log(`${r.name}'s army attacked ${S.settled?S.home:'your lands'} and was repelled.`,'g')}
         else{r.ws-=15;const pl=Math.round(S.gold*.12),pd=Math.round(S.pop*.04);S.gold-=pl;S.pop-=pd;S.happy=C(S.happy-8);
@@ -1077,13 +1085,17 @@ const A={
     if(r.win){S.terr++;S.pop+=L.pop;S.lands.splice(i,1);gain('reputation',3);gain('legitimacy',2);say(`You claim ${L.name}! +1 territory, +${L.pop} population.`,'k')}
     else{L.def=Math.round(L.def*(1-r.eLoss));say(`Your assault on ${L.name} fails. The defenders are weakened.`,'b')}},
   battle(id){const r=S.rivals[id];if(!r.war)return;if(!soldiers())return toast('You have no army in the field.','b');if(!use(30))return;
-    const e=r.power*R(30,60)/100,res=fight(e);r.power=Math.max(20,r.power-e*res.eLoss);
+    const e=r.power*R(30,60)/100,res=fight(e,{vs:r});r.power=Math.max(20,r.power-e*res.eLoss);
     if(res.win){r.ws+=15;gain('reputation',2);say(`Victory in the field against ${r.name}! War score +15.`,'g')}else{r.ws-=15;say(`Your army is beaten by ${r.name}. War score −15.`,'b')}
     r.ws=clamp(r.ws,-100,100);if(r.ws<=-100)forcedPeace(r)},
   siege(id){const r=S.rivals[id];if(!r.war)return;if(!soldiers())return toast('You have no army in the field.','b');if(!use(40))return;
-    const wall=1+r.walls*.6/(1+breach()),e=r.power/(r.terr+1)*wall*1.2,res=fight(e);r.power=Math.max(20,r.power-e*res.eLoss*.5);
+    const wall=1+r.walls*.6/(1+breach()),e=r.power/(r.terr+1)*wall*1.2,res=fight(e,{vs:r});r.power=Math.max(20,r.power-e*res.eLoss*.5);
     if(res.win)takeTerr(r);else{r.ws-=10;say(`The siege of ${r.name} fails. War score −10.`,'b')}
     r.ws=clamp(r.ws,-100,100);if(r.alive&&r.ws<=-100)forcedPeace(r)},
+  callAllies(id){const r=S.rivals[id];if(!r.war)return;const c=callable(r);if(!c.length)return toast('You have no allies, vassals or kingdom realms free to call.','b');if(!use(10))return;
+    const yes=[],no=[];c.forEach(a=>{const ch=a.member?100:a.fights===r.id?100:(a.vassal?60:45)+a.rel/2+(a.trait==='Honorable'?20:0)+st().diplomacy/5;
+      if(R(1,100)<=ch){r.joined=(r.joined||[]).concat(a.id);yes.push(a.name);if(!a.member)a.rel=Math.min(100,a.rel+3)}else{no.push(a.name);if(!a.member)a.rel-=5}});
+    say(`📯 ${yes.length?`${yes.join(', ')} ${yes.length>1?'answer':'answers'} your call and ${yes.length>1?'march':'marches'} against ${r.name}.`:'Nobody answers your call.'}${no.length?` ${no.join(', ')} ${no.length>1?'refuse':'refuses'}.`:''}`,yes.length?'k':'b')},
   peace(id){if(!use(10))return;ask('peace',{id})},
   view(id){UI.rival=id;$('sheetBody').scrollTop=0},
   back(){UI.rival=null},
@@ -1119,7 +1131,7 @@ const A={
   educate(i){const k=S.kids[i],c=20*(S.rank+1);if(!k||!k.alive||k.age>=18)return;if(!need(10,c))return;const m=(lvl('university')?1.5:1)*(cnt('library')?1.5:1)*(S.edicts.schools?1.25:1);
     const a=pick(SKILLS),b=pick(SKILLS);k.st[a]=C(k.st[a]+Math.round(R(2,5)*m));k.st[b]=C(k.st[b]+Math.round(R(2,5)*m));say(`Tutors improve ${k.name}'s ${a} and ${b}.`,'g')}
 };
-const FOREIGN=['gift','ally','trade','tribute','spy','sabotage','war','buyTerr','rebels','marryKid','breakTrade','breakAlly','release','battle','siege','peace','integ'];
+const FOREIGN=['callAllies','gift','ally','trade','tribute','spy','sabotage','war','buyTerr','rebels','marryKid','breakTrade','breakAlly','release','battle','siege','peace','integ'];
 function act(n,...a){if(!S||S.over||!A[n])return;if(FOREIGN.includes(n)&&S.rivals[a[0]]&&(S.rivals[a[0]].member||!S.rivals[a[0]].alive))return;A[n](...a);checkDeath();rankRewards();ageCheck();save();render();showPending()}
 
 /* ---------- main render ---------- */
@@ -1217,7 +1229,8 @@ military(){
     <div class="tr" style="margin:10px 0"><i class="c-h" style="width:${C(t.power/t.p0*100)}%"></i></div><div class="ds" style="margin-bottom:10px">Break them below 25% of their starting strength to win</div><button class="buy red" style="width:100%" ${S.energy<35||!sol?'disabled':''} onclick="act('strike',${i})">Attack ${en(35)}</button></div>`})}
   if(wars.length){h+=sec('Wars');wars.forEach(r=>{const w=r.ws;h+=`<div class="card" style="margin-bottom:8px"><div class="nm">⚔️ War with ${r.name}</div><div class="ds">${r.ww} weeks · their strength ${estPow(r)} · ${r.terr} territories</div>
     <div class="wsbar"><i style="${w>=0?`left:50%;width:${w/2}%;background:var(--ok)`:`right:50%;width:${-w/2}%;background:var(--bad)`}"></i></div><div class="ds" style="margin-bottom:10px">War score ${w>0?'+':''}${Math.round(w)}</div>
-    <div class="bb"><button class="buy" style="flex:1" ${S.energy<30||!sol?'disabled':''} onclick="act('battle',${r.id})">Battle ${en(30)}</button><button class="buy" style="flex:1" ${S.energy<40||!sol?'disabled':''} onclick="act('siege',${r.id})">Siege ${en(40)}</button><button class="ghost" ${S.energy<10?'disabled':''} onclick="act('peace',${r.id})">Peace</button></div></div>`})}
+    <div class="bb"><button class="buy" style="flex:1" ${S.energy<30||!sol?'disabled':''} onclick="act('battle',${r.id})">Battle ${en(30)}</button><button class="buy" style="flex:1" ${S.energy<40||!sol?'disabled':''} onclick="act('siege',${r.id})">Siege ${en(40)}</button><button class="ghost" ${S.energy<10?'disabled':''} onclick="act('peace',${r.id})">Peace</button></div>
+    <div style="margin-top:8px">${helpers(r).length?`<div class="ds" style="margin-bottom:6px">🤝 Fighting with you: ${helpers(r).map(a=>a.name).join(', ')}</div>`:''}<button class="ghost" style="width:100%" ${S.energy<10||!callable(r).length?'disabled':''} onclick="act('callAllies',${r.id})">📯 Call allies ${en(10)}${callable(r).length?` · ${callable(r).length} can answer`:''}</button></div></div>`})}
   h+=sec('Orders')+'<div class="list">'+row('🎯','Drill troops','+experience, +fatigue',en(15),"act('drill')",!sol||S.energy<15)+row('🎖️','Inspect the troops','+morale, +leadership',en(10),"act('inspect')",!sol||S.energy<10)+row('🗺️','Plan campaigns','+strategy',en(15),"act('plan')",S.energy<15)+
     row('💰','Hire mercenaries','20 sellswords now · 250 gold · 5 G/wk each','250 g',"act('hireMercs')",S.gold<250)+(S.mercs?row('🚪','Dismiss mercenaries',`${S.mercs} sellswords cost ${S.mercs*5} G/wk`,'Dismiss',"act('dismissMercs')",false,'red'):'')+'</div>';
   h+=sec(`Recruit · training ${inTraining()} / ${trainCap()}`)+note('Every troop type has its own power. 5 infantry (3 each = 15) beat 10 militia (1 each = 10). Cheap troops also die first in battle, so elite units last much longer.')+'<div class="list">';
