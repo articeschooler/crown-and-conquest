@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 1.8</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 1.9</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -340,13 +340,13 @@ const BLD={
 const UNITS={
   militia:{n:'Militia',ico:'🪓',d:'Cheap emergency troops',cost:10,wk:1,pow:1,wage:1,ok:()=>S.settled,why:'Found a settlement first'},
   infantry:{n:'Infantry',ico:'🛡️',d:'Reliable frontline soldiers',cost:35,wk:3,pow:3,wage:2.5,ok:()=>cnt('barracks')>0,why:'Requires barracks'},
-  archers:{n:'Archers',ico:'🏹',d:'Ranged support, strong on defense',cost:45,wk:4,pow:3,wage:3,ok:()=>cnt('barracks')>0,why:'Requires barracks'},
-  heavy:{n:'Heavy infantry',ico:'⚔️',d:'Well-equipped professionals',cost:100,wk:6,pow:6,wage:5,iron:2,ok:()=>cnt('barracks')>0&&cnt('blacksmith')>0,why:'Requires barracks and blacksmith'},
-  cavalry:{n:'Cavalry',ico:'🐎',d:'Mobile mounted units',cost:150,wk:6,pow:8,wage:7,horses:1,ok:()=>cnt('barracks')>0&&S.rank>=3,why:'Requires barracks · Baron'},
-  knights:{n:'Royal knights',ico:'🏇',d:'Elite armored warriors',cost:300,wk:10,pow:15,wage:14,horses:1,iron:3,ok:()=>cnt('castle')>0&&S.rank>=5,why:'Requires castle · Duke'},
+  archers:{n:'Archers',ico:'🏹',d:'Ranged support, strong on defense',cost:45,wk:4,pow:3.5,wage:3,ok:()=>cnt('barracks')>0,why:'Requires barracks'},
+  heavy:{n:'Heavy infantry',ico:'⚔️',d:'Well-equipped professionals',cost:100,wk:6,pow:7,wage:5,iron:2,ok:()=>cnt('barracks')>0&&cnt('blacksmith')>0,why:'Requires barracks and blacksmith'},
+  cavalry:{n:'Cavalry',ico:'🐎',d:'Mobile mounted units',cost:150,wk:6,pow:9,wage:7,horses:1,ok:()=>cnt('barracks')>0&&S.rank>=3,why:'Requires barracks · Baron'},
+  knights:{n:'Royal knights',ico:'🏇',d:'Elite armored warriors',cost:300,wk:10,pow:18,wage:14,horses:1,iron:3,ok:()=>cnt('castle')>0&&S.rank>=5,why:'Requires castle · Duke'},
   siege:{n:'Siege engines',ico:'🪨',d:'Breaks fortifications',cost:500,wk:8,pow:2,wage:8,wood:30,iron:5,crew:5,ok:()=>cnt('blacksmith')>0&&S.rank>=4,why:'Requires blacksmith · Count'},
-  musket:{n:'Musketeers',ico:'🔫',d:'Gunpowder infantry that mows down pikes and knights',cost:220,wk:8,pow:12,wage:9,iron:3,ok:()=>tech('firearms')&&cnt('barracks')>0&&cnt('blacksmith')>0,why:'Gunpowder Age · requires Firearms'},
-  cannon:{n:'Cannons',ico:'💣',d:'Devastating guns that shatter walls',cost:800,wk:8,pow:25,wage:10,iron:20,crew:10,ok:()=>tech('gunpowder')&&cnt('blacksmith')>0,why:'Gunpowder Age · requires Gunpowder'}
+  musket:{n:'Musketeers',ico:'🔫',d:'Gunpowder infantry that mows down pikes and knights',cost:220,wk:8,pow:14,wage:9,iron:3,ok:()=>tech('firearms')&&cnt('barracks')>0&&cnt('blacksmith')>0,why:'Gunpowder Age · requires Firearms'},
+  cannon:{n:'Cannons',ico:'💣',d:'Devastating guns that shatter walls',cost:800,wk:8,pow:30,wage:10,iron:20,crew:10,ok:()=>tech('gunpowder')&&cnt('blacksmith')>0,why:'Gunpowder Age · requires Gunpowder'}
 };
 const BASE_PX={food:1,wood:3,stone:5,iron:8,horses:40,livestock:25,luxury:30,medicine:20};
 const RES=[['food','🍞','Food',50],['wood','🪵','Wood',20],['stone','🪨','Stone',20],['iron','⛓️','Iron',10],['horses','🐎','Horses',5],['livestock','🐄','Livestock',2],['luxury','💎','Luxury goods',2],['medicine','🧪','Medicine',2]];
@@ -629,14 +629,16 @@ function foodProd(){return lvl('farm')*30*(1+(tech('croprot')?.25:0)+(tech('plow
 function foodCons(){return ((S.edicts&&S.edicts.granaries)?.85:1)*(bgIs('Peasant')?.9:1)*(S.settled?S.pop*0.15:S.followers*0.25)+soldiers()*0.25+1+(S.spouse?0.5:0)+alive(S.kids).length*0.3}
 
 /* ---------- combat ---------- */
-function loseFrac(f){for(const k in UNITS){const l=Math.round((S.army[k]||0)*f*(k==='siege'||k==='cannon'?.5:1)*(0.8+Math.random()*.4));S.army[k]=Math.max(0,S.army[k]-l)}S.mercs=Math.max(0,S.mercs-Math.round(S.mercs*f))}
+// cheap troops hold the front line and die first; elite troops survive far more often
+const TIER={militia:1.4,infantry:1.1,archers:1.05,heavy:.8,cavalry:.75,knights:.55,musket:.7,siege:.45,cannon:.45};
+function loseFrac(f){for(const k in UNITS){const l=Math.round((S.army[k]||0)*Math.min(.97,f*(TIER[k]||1)*(0.85+Math.random()*.3)));S.army[k]=Math.max(0,S.army[k]-l)}S.mercs=Math.max(0,S.mercs-Math.round(S.mercs*f))}
 function fight(enemy,o){
   o=o||{};let me=armyPower();
   if(o.def){me*=defMult()*(1+0.5*S.army.archers/Math.max(1,soldiers()));S.rivals.forEach(r=>{if(r.alive&&r.ally&&!r.war)me+=r.power*0.12})}
   else S.rivals.forEach(r=>{if(r.alive&&r.ally&&!r.war)me+=r.power*0.05});
   if(me>0)me+=levies()*(o.def?1.2:1);
   if(me<=0)return {win:false,eLoss:0,lost:0,killed:0};
-  const troops=()=>soldiers()+(S.army.siege||0)+(S.army.cannon||0),before=troops();
+  const troops=()=>soldiers()+(S.army.siege||0)+(S.army.cannon||0),before=troops(),pre={...S.army,mercs:S.mercs};
   const a=me*R(85,115)/100,b=Math.max(1,enemy)*R(85,115)/100,win=a>=b,close=Math.min(a,b)/Math.max(a,b);
   // evenly matched armies bleed each other dry; a much stronger army barely suffers
   const wl=clamp(.6*close*close,.01,.6),ll=clamp(.55+.35*close,.5,.92);
@@ -647,7 +649,8 @@ function fight(enemy,o){
   const s=st();
   if(win)S.stats.wins++;
   const odds=close>.85?'a bloody, evenly matched battle':win?(close<.4?'a crushing victory':'a hard-won victory'):(close<.4?'a hopeless fight':'a bitter defeat');
-  log(`⚔️ Battle report: ${odds}. You lost ${fmt(lost)} of ${fmt(before)} troops; the enemy lost about ${fmt(killed)}.`,win?'g':'b');
+  const byType=Object.keys(UNITS).filter(k=>pre[k]>S.army[k]).map(k=>`${fmt(pre[k]-S.army[k])} ${UNITS[k].n.toLowerCase()}`).concat(pre.mercs>S.mercs?[`${fmt(pre.mercs-S.mercs)} mercenaries`]:[]);
+  log(`⚔️ Battle report: ${odds}. You lost ${fmt(lost)} of ${fmt(before)} troops${byType.length?' ('+byType.join(', ')+')':''}; the enemy lost about ${fmt(killed)}.`,win?'g':'b');
   toast(`⚔️ ${win?'Victory':'Defeat'}: −${fmt(lost)} of your troops · enemy −${fmt(killed)}`,win?'g':'b');
   if(Math.random()<0.15*(1-s.combat/130)*inj()){const d=R(8,25);s.health=C(s.health-d);log(`You were wounded in the fighting (−${d} health).`,'b')}
   if(!win&&Math.random()<0.025*(1-s.combat/100)*(S.gear.plate?.5:1)){S.deathCause='fell in battle';s.health=0}
@@ -1205,10 +1208,10 @@ military(){
     <div class="bb"><button class="buy" style="flex:1" ${S.energy<30||!sol?'disabled':''} onclick="act('battle',${r.id})">Battle ${en(30)}</button><button class="buy" style="flex:1" ${S.energy<40||!sol?'disabled':''} onclick="act('siege',${r.id})">Siege ${en(40)}</button><button class="ghost" ${S.energy<10?'disabled':''} onclick="act('peace',${r.id})">Peace</button></div></div>`})}
   h+=sec('Orders')+'<div class="list">'+row('🎯','Drill troops','+experience, +fatigue',en(15),"act('drill')",!sol||S.energy<15)+row('🎖️','Inspect the troops','+morale, +leadership',en(10),"act('inspect')",!sol||S.energy<10)+row('🗺️','Plan campaigns','+strategy',en(15),"act('plan')",S.energy<15)+
     row('💰','Hire mercenaries','20 sellswords now · 250 gold · 5 G/wk each','250 g',"act('hireMercs')",S.gold<250)+(S.mercs?row('🚪','Dismiss mercenaries',`${S.mercs} sellswords cost ${S.mercs*5} G/wk`,'Dismiss',"act('dismissMercs')",false,'red'):'')+'</div>';
-  h+=sec(`Recruit · training ${inTraining()} / ${trainCap()}`)+'<div class="list">';
+  h+=sec(`Recruit · training ${inTraining()} / ${trainCap()}`)+note('Every troop type has its own power. 5 infantry (3 each = 15) beat 10 militia (1 each = 10). Cheap troops also die first in battle, so elite units last much longer.')+'<div class="list">';
   const RQ=[5,25,50,100],rq=UI.rq||5;h+=`<div class="seg" style="margin-bottom:8px">${RQ.map(v=>`<button class="${rq===v?'on':''}" onclick="act('setq','rq',${v})">×${v}</button>`).join('')}</div>`;
   for(const k in UNITS){const u=UNITS[k],ok=u.ok(),b=(k==='siege'||k==='cannon')?Math.max(1,rq/5):rq,b2=0,ex=['iron','horses','wood'].filter(r=>u[r]).map(r=>`${u[r]} ${r}`).join(', ');
-    h+=`<div class="row"><div class="ico">${u.ico}</div><div class="info"><div class="nm">${u.n}<span class="ct">${S.army[k]}</span></div><div class="ds">${ok?`${uCostG(k)}g${ex?' + '+ex:''} each · ${u.wk} wk · pow ${u.pow} · ${u.wage} G/wk`:'🔒 '+u.why}</div></div><div class="bb">${ok?`<button class="buy" ${S.gold<uCostG(k)*b?'disabled':''} onclick="act('recruit','${k}',${b})">+${b}</button>${b2?`<button class="buy" ${S.gold<u.cost*b2?'disabled':''} onclick="act('recruit','${k}',${b2})">+${b2}</button>`:''}`:''}${S.army[k]?`<button class="ghost" onclick="act('disband','${k}')">−${Math.min(b,S.army[k])}</button>`:''}</div></div>`}
+    h+=`<div class="row"><div class="ico">${u.ico}</div><div class="info"><div class="nm">${u.n}<span class="ct">${S.army[k]}</span></div><div class="ds">${ok?`${uCostG(k)}g${ex?' + '+ex:''} each · ${u.wk} wk · <b>⚔ ${upow(k)} power each</b> · ${u.wage} G/wk`:'🔒 '+u.why}</div></div><div class="bb">${ok?`<button class="buy" ${S.gold<uCostG(k)*b?'disabled':''} onclick="act('recruit','${k}',${b})">+${b}</button>${b2?`<button class="buy" ${S.gold<u.cost*b2?'disabled':''} onclick="act('recruit','${k}',${b2})">+${b2}</button>`:''}`:''}${S.army[k]?`<button class="ghost" onclick="act('disband','${k}')">−${Math.min(b,S.army[k])}</button>`:''}</div></div>`}
   h+='</div>';
   if(S.training.length)h+=sec('In training')+'<div class="card">'+S.training.map(t=>kv(`${UNITS[t.k].ico} ${t.n} ${UNITS[t.k].n.toLowerCase()}`,`${t.w} wk left`)).join('')+'</div>';
   return h},
