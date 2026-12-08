@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.4</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.5</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -373,7 +373,7 @@ const EDICTS={
 const VENT={
   fleet:{n:'Trade fleet',ico:'⛵',cost:1500,wk:10,rank:2,d:'Usually returns 1.6×, but storms can sink it'},
   expedition:{n:'Distant expedition',ico:'🧭',cost:5000,wk:16,rank:3,d:'High risk, high reward. May discover new lands'},
-  company:{n:'Charter a trading company',ico:'🏛️',cost:20000,wk:12,rank:5,d:'Permanent +350 G/week once chartered (max 3)'}
+  company:{n:'Charter a trading company',ico:'🏛️',cost:5000,wk:12,rank:3,d:'Permanent weekly income that grows with your title (max 3)'}
 };
 const AGES=[
   {n:'Dark Age',ico:'🕯️',d:'Mud, wood and iron. Survive and grow.'},
@@ -454,6 +454,12 @@ const AMB=[
   {id:'l10',ph:2,n:'Emperor',d:'Become an Emperor',p:()=>[S.rank,7],rw:{g:30000,leg:10,rep:10}}
 ];
 const PHASE=['Early game','Mid game','Late game'];
+// ventures grow with your title: bigger fleets, grander expeditions, richer charters
+const VSCALE=[1,1,1,2,4,8,16,30];
+const COMPANY_INC=[0,0,0,350,1500,5000,15000,50000];
+const COMPANY_COST=[0,0,0,5000,12000,25000,60000,150000];
+function ventCost(k){return k==='company'?COMPANY_COST[S.rank]||5000:Math.round(VENT[k].cost*(VSCALE[S.rank]||1))}
+function companyInc(){return COMPANY_INC[S.rank]||0}
 const CATS=[['kingdom','🏛️','Kingdom'],['military','⚔️','Military'],['economy','💰','Economy'],['diplomacy','🤝','Diplomacy'],['build','🏗️','Build'],['family','👪','Family'],['world','🗺️','World'],['activities','⚡','Activities'],['research','🔬','Research'],['goals','🎯','Goals']];
 
 /* ---------- state ---------- */
@@ -504,7 +510,7 @@ function genWorld(){
   return {name:pick(['Aldermark','the Shattered Realms','Westerreach','Calvaria','the Old Kingdoms','Norvenland','Esterhold','Vel Amara']),home,rivals};
 }
 function ventureDone(v){const u=VENT[v.k],r=Math.random();
-  if(v.k==='company'){S.companies++;log(`🏛️ Your royal trading company receives its charter. +350 gold every week.`,'k');return}
+  if(v.k==='company'){S.companies++;log(`🏛️ Your royal trading company receives its charter. You now hold ${S.companies}, each earning ${fmt(companyInc())} gold a week at your current title.`,'k');return}
   if(v.k==='fleet'){const m=r<.3?.3:r<.8?1.6:2.5,g=Math.round(v.c*m*(tech('navigation')?1.25:1));S.gold+=g;log(m<1?`⛈️ Storms batter your trade fleet. Only ${fmt(g)} gold is recovered.`:`⛵ Your trade fleet returns with ${fmt(g)} gold.`,m<1?'b':'k');return}
   if(r<(tech('navigation')?.12:.25)){log('🧭 Your expedition never returns. The investment is lost.','b');return}
   if(r<.7){const g=v.c*2;S.gold+=g;log(`🧭 Your expedition returns with exotic treasures worth ${fmt(g)} gold.`,'k');return}
@@ -621,7 +627,7 @@ function econ(){
     const cs=S.council||{},ed=S.edicts||{},rd=cnt('roads')?1.15:1;
     inc['Citizen taxes']=S.pop*0.5*TAXES[S.tax].m*(0.7+s.stewardship/200)*d.inc*(1+.05*(cs.steward||0))*rd*(tech('admin')?1.1:1);
     const tr=lvl('market')*60+(cnt('harbor')?400:0)+S.rivals.reduce((a,r)=>a+(r.alive&&r.trade?20+r.pop/150:0),0);if(tr)inc['Trade routes']=tr*d.inc*rd*(bgIs('Merchant')?1.25:1)*(tech('banking')?1.25:1);
-    if(S.companies)inc['Trading companies']=S.companies*350;
+    if(S.companies)inc['Trading companies']=S.companies*companyInc();
     if(lvl('farm'))inc['Agriculture']=lvl('farm')*10*d.inc;
     if(lvl('mine'))inc['Spare ore sales']=oreIncome()*d.inc;
     if(S.terr>1)inc['Conquered lands']=(S.terr-1)*25*d.inc;
@@ -1026,7 +1032,7 @@ const A={
     else if(Math.random()<.3){const hh=R(5,15);st().health=C(st().health-hh);say(`🏇 A grand tournament! You are unhorsed in the joust (−${hh} health), but the crowds love it.`,'g')}
     else say('🏇 A grand tournament draws knights from across the realm. Your fame grows.','g')},
   venture(k){const u=VENT[k];if(S.rank<u.rank)return;if(S.ventures.length>=3)return toast('You can fund at most 3 ventures at once.','b');if(k==='company'&&S.companies+S.ventures.filter(v=>v.k==='company').length>=3)return toast('You already hold 3 charters.','b');
-    if(!pay(u.cost))return;S.ventures.push({k,c:u.cost,w:u.wk,t:u.wk});spend('Ventures',u.cost);say(`${u.ico} You fund a ${u.n.toLowerCase().replace('charter a ','')} (${u.wk} weeks).`,'g')},
+    const vc=ventCost(k);if(!pay(vc))return;S.ventures.push({k,c:vc,w:u.wk,t:u.wk});spend('Ventures',vc);say(`${u.ico} You fund a ${u.n.toLowerCase().replace('charter a ','')} (${u.wk} weeks).`,'g')},
   buyTerr(id){const r=S.rivals[id];if(!dip()||r.war||r.vassal||r.terr<2)return;if(r.rel<30)return toast('Requires relations of at least 30.','b');const c=terrPrice(r);if(S.gold<c)return toast(`Needs ${fmt(c)} gold.`,'b');if(!use(20))return;
     if(R(0,100)<40+st().diplomacy/2+r.rel/3+(r.trait==='Greedy'?20:0)){S.gold-=c;spend('Land purchases',c);const p=Math.round(r.pop/r.terr);r.terr--;r.pop-=p;r.power*=.92;S.terr++;S.pop+=p;r.rel-=10;gain('reputation',2);say(`📜 ${r.name} sells you a province for ${fmt(c)} gold. +1 territory, +${fmt(p)} population.`,'k')}
     else{r.rel-=5;say(`${r.name} refuses to sell any of its land.`,'b')}},
@@ -1261,7 +1267,7 @@ economy(){
   if(S.report&&Object.keys(S.report.spent).length)h+=`<div class="card" style="margin-top:8px"><div class="ds" style="margin-bottom:4px">One-time spending last week</div>${Object.keys(S.report.spent).map(k=>kv(k,`−${fmt(S.report.spent[k])} G`)).join('')}</div>`;
   if(S.settled){h+=sec('Tax rate')+`<div class="seg">${TAXES.map((t,i)=>`<button class="${S.tax===i?'on':''}" onclick="act('tax',${i})">${t.n}</button>`).join('')}</div><div class="ds" style="margin:8px 4px 0">${TAXES[S.tax].d}</div>`}
   if(S.settled){h+=sec(`Royal ventures · ${S.ventures.length} / 3`)+'<div class="list">';
-    for(const k in VENT){const u=VENT[k],lock=S.rank<u.rank;h+=row(u.ico,u.n+(k==='company'&&S.companies?`<span class="ct">${S.companies} held</span>`:''),lock?`🔒 Unlocks at ${RANKS[u.rank].n}`:`${u.d} · ${u.wk} weeks`,lock?'':fmt(u.cost)+' g',`act('venture','${k}')`,S.gold<u.cost||S.ventures.length>=3)}
+    for(const k in VENT){const u=VENT[k],lock=S.rank<u.rank;h+=row(u.ico,u.n+(k==='company'&&S.companies?`<span class="ct">${S.companies} held</span>`:''),lock?`🔒 Unlocks at ${RANKS[u.rank].n}`:`${k==='company'?`+${fmt(companyInc())} G/week each at your title (grows as you rise, up to 50,000 as Emperor) · max 3`:u.d} · ${u.wk} weeks`,lock?'':fmt(ventCost(k))+' g',`act('venture','${k}')`,S.gold<ventCost(k)||S.ventures.length>=3)}
     h+='</div>';if(S.ventures.length)h+='<div class="card" style="margin-top:8px">'+S.ventures.map(v=>`<div class="req"><span class="rn">${VENT[v.k].ico} ${VENT[v.k].n.replace('Charter a ','')}</span><span class="tr"><i class="c-l" style="width:${(1-v.w/v.t)*100}%"></i></span><span class="rv">${v.w} wk</span></div>`).join('')+'</div>'}
   h+=sec('Credit')+'<div class="list">'+(S.loan?row('🏦','Outstanding loan',`${S.loan.pay} G/wk for ${S.loan.left} more weeks`,`Repay ${fmt(S.loan.pay*S.loan.left)}`,"act('repay')",S.gold<S.loan.pay*S.loan.left):row('🏦','Borrow from moneylenders',`${fmt(300*(S.rank+1))} gold now, repay 25% interest over 26 weeks`,'Borrow',"act('borrow')"))+'</div>';
   const mq=UI.mq||1;h+=sec(`Resources & market · ${SEASONS[seas()]}`)+`<div class="seg" style="margin-bottom:8px">${[1,10,50,-1].map(v=>`<button class="${mq===v?'on':''}" onclick="act('setq','mq',${v})">${ql(v)}</button>`).join('')}</div><div class="list">`;
