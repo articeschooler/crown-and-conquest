@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 1.9</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.0</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -290,6 +290,8 @@ const SPECS=['iron','stone','wood','horses','food','luxury','livestock','medicin
 function specOf(r){return SPECS[r.id%SPECS.length]}
 function nDisc(r,k){let d=r.member?.35:clamp(r.rel/100*.3,0,.3)+(r.trade?.1:0)+(r.ally?.1:0)+(r.vassal?.15:0);if(specOf(r)===k)d+=.15;return clamp(d,0,.6)}
 function canNTrade(r){return r.alive&&!r.war&&(r.member||r.vassal||r.rel>=10)}
+// each mine level sells the ore you don't keep: stone, iron and a little silver and copper, at today's market prices
+function oreIncome(){const L=lvl('mine');if(!L)return 0;return L*(5*price('stone')+3*price('iron')+65)*(1+.04*Math.max(0,cnt('mine')-1))*(bgIs('Blacksmith')?1.25:1)}
 function bgIs(b){return S&&S.bg===b}
 function uCostG(k){return Math.round(UNITS[k].cost*(bgIs('Blacksmith')&&['heavy','knights','siege','cannon'].includes(k)?.8:1))}
 function buyM(){return bgIs('Merchant')?.85:1}
@@ -324,7 +326,7 @@ const BLD={
   market:{n:'Marketplace',ico:'🏪',cost:500,wk:4,res:{wood:30},rank:2,max:10,d:'+60 trade gold/week'},
   barracks:{n:'Barracks',ico:'⚔️',cost:750,wk:5,res:{wood:40,stone:10},rank:2,max:10,d:'Train 20 soldiers at once'},
   blacksmith:{n:'Blacksmith',ico:'🔨',cost:600,wk:4,res:{wood:20,stone:20},rank:2,max:5,d:'Better equipment, heavy units'},
-  mine:{n:'Mine',ico:'⛏️',cost:1000,wk:6,res:{wood:40},rank:3,max:10,d:'+6 stone, +3 iron, +80 gold/week'},
+  mine:{n:'Mine',ico:'⛏️',cost:1000,wk:6,res:{wood:40},rank:3,max:10,d:'+6 stone and +3 iron per level, and sells spare ore for gold every week. Each extra mine also adds +4% to all ore sales'},
   hospital:{n:'Hospital',ico:'⚕️',cost:1500,wk:8,res:{wood:50,stone:50},rank:4,max:3,d:'Lower mortality, makes medicine'},
   walls:{n:'Stone walls',ico:'🧱',cost:2000,wk:10,res:{stone:200},rank:3,max:1,d:'+25% defense per level'},
   castle:{n:'Castle',ico:'🏰',cost:5000,wk:20,res:{stone:300,wood:100},rank:5,max:1,d:'Defense, stability, +300 capacity'},
@@ -609,7 +611,7 @@ function econ(){
     const tr=lvl('market')*60+(cnt('harbor')?400:0)+S.rivals.reduce((a,r)=>a+(r.alive&&r.trade?20+r.pop/150:0),0);if(tr)inc['Trade routes']=tr*d.inc*rd*(bgIs('Merchant')?1.25:1)*(tech('banking')?1.25:1);
     if(S.companies)inc['Trading companies']=S.companies*350;
     if(lvl('farm'))inc['Agriculture']=lvl('farm')*10*d.inc;
-    if(lvl('mine'))inc['Mining']=lvl('mine')*80*d.inc;
+    if(lvl('mine'))inc['Spare ore sales']=oreIncome()*d.inc;
     if(S.terr>1)inc['Conquered lands']=(S.terr-1)*25*d.inc;
     const tb=S.rivals.reduce((a,r)=>a+(r.alive&&r.vassal?r.pop*0.05*(r.rel>-30?1:.5)*(tech('statecraft')?1.5:1):0),0);if(tb)inc['Vassal tribute']=tb;
     const mb=S.rivals.reduce((a,r)=>a+(r.alive&&r.member?memberInc(r):0),0);if(mb)inc['Kingdom realms']=mb;
