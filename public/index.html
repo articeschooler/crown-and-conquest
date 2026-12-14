@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 3.0</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 3.1</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -333,7 +333,7 @@ const BLD={
   blacksmith:{n:'Blacksmith',ico:'🔨',cost:600,wk:4,res:{wood:20,stone:20},rank:2,max:5,d:'Better equipment, heavy units'},
   mine:{n:'Mine',ico:'⛏️',cost:1000,wk:6,res:{wood:40},rank:3,max:10,d:'+6 stone and +3 iron per level, and sells spare ore for gold every week. Each extra mine also adds +4% to all ore sales'},
   hospital:{n:'Hospital',ico:'⚕️',cost:1500,wk:8,res:{wood:50,stone:50},rank:4,max:3,d:'Lower mortality, makes medicine'},
-  walls:{n:'Stone walls',ico:'🧱',cost:2000,wk:10,res:{stone:200},rank:3,max:1,d:'+25% defense per level'},
+  walls:{n:'Stone walls',ico:'🧱',cost:2000,wk:10,res:{stone:200},rank:3,max:1,d:'+25% defense per level, and 6% fewer soldiers and citizens lost per level when defending'},
   castle:{n:'Castle',ico:'🏰',cost:5000,wk:20,res:{stone:300,wood:100},rank:5,max:1,d:'Defense, stability, +300 capacity'},
   university:{n:'University',ico:'🎓',cost:8000,wk:24,res:{stone:150,wood:100},rank:5,max:3,d:'+12 research per week per level, smarter rulers and heirs'},
   palace:{n:'Royal palace',ico:'👑',cost:15000,wk:32,res:{stone:500,luxury:20},rank:6,max:1,d:'Prestige, legitimacy, +1,000 capacity'},
@@ -516,6 +516,8 @@ function maint(){let m=0;for(const k in S.b)m+=S.b[k].c*S.b[k].l*Math.ceil(BLD[k
 function gain(k,a){const s=st();s[k]=C(s[k]+(a>0?a*(1-s[k]/125):a))}
 function price(k){let p=BASE_PX[k]*S.px[k];if(k==='food'&&seas()===3)p*=1.4;if((k==='iron'||k==='horses')&&S.rivals.some(r=>r.alive&&r.war))p*=1.3;return p}
 function armyPower(){let raw=S.mercs*4;for(const k in UNITS)raw+=(S.army[k]||0)*upow(k);const s=st();return (tech('tactics')?1.15:1)*(1+.03*inv('college'))*raw*(0.6+S.morale/250)*(0.7+S.exp/300)*(0.7+S.equip/300)*(0.8+s.strategy/250)*(1-S.fatigue/250)*(seas()===3?0.88:1)}
+// walls, a castle and star forts shelter your defenders and people: fewer lives lost when you are attacked
+function wallProtect(){return clamp(1-((S.b.walls?S.b.walls.l*.06:0)+(S.b.castle?.1:0)+(tech('bastions')?.1:0)),.25,1)}
 function defMult(){return 1+(tech('bastions')?.3:0)+(tech('engineering')?.1:0)+(S.b.walls?S.b.walls.l*0.25:0)+(S.b.castle?0.35:0)}
 function rulerTitle(){const r=S.ruler;return `${TITLES[r.gender][S.rank]} ${r.name}${S.rank>=3?' '+roman(r.num||1):''}`}
 function realmName(){if(S.rank===0)return 'House '+S.family;if(S.rank===1||!S.settled)return 'Lands of House '+S.family;return REALM[S.rank]+' '+S.home}
@@ -550,9 +552,9 @@ function fundCost(r){return Math.round(1500*(1+r.terr*.3)+r.pop*.05)}
 function threatsWeek(){
   S.threats=S.threats.filter(t=>{
     if(t.type==='pretender')S.stability=C(S.stability-1.5);
-    if(Math.random()<.45){const e=t.power*R(40,70)/100,res=fight(e,{def:true});t.power=Math.max(0,t.power-e*res.eLoss);
+    if(Math.random()<(t.type==='horde'?.3:.4)){const e=t.power*R(30,55)/100,res=fight(e,{def:true});t.power=Math.max(0,t.power-e*res.eLoss);
       if(res.win)log(`${t.type==='horde'?'The horde':t.name+'\'s rebels'} ${t.type==='horde'?'attacked and was':'attacked and were'} driven back.`,'g');
-      else{const pl=Math.round(S.gold*.1),pd=Math.round(S.pop*.03);S.gold-=pl;S.pop-=pd;S.happy=C(S.happy-5);log(`${t.type==='horde'?'The horde':t.name+'\'s rebels'} ravage your lands: −${fmt(pl)} gold, −${fmt(pd)} people.`,'b');
+      else{const pl=Math.round(S.gold*.1),pd=Math.round(S.pop*.03*wallProtect());S.gold-=pl;S.pop-=pd;S.happy=C(S.happy-5);log(`${t.type==='horde'?'The horde':t.name+'\'s rebels'} ravage your lands: −${fmt(pl)} gold, −${fmt(pd)} people.`,'b');
         if(t.type==='pretender'&&S.terr>1&&Math.random()<.2){S.terr--;S.pop-=S.pop/(S.terr+1);log(`A province declares for ${t.name}.`,'b')}}}
     if(t.power<t.p0*.25)return threatWon(t),false;
     t.w--;if(t.w<=0){if(t.type==='horde'){log('The horde moves on, laden with plunder.','b');return false}t.power*=1.15;t.w=12;log(`${t.name}'s rebellion grows stronger.`,'b')}
@@ -685,7 +687,7 @@ function fight(enemy,o){
   const a=me*R(85,115)/100,b=Math.max(1,enemy)*R(85,115)/100,win=a>=b,close=Math.min(a,b)/Math.max(a,b);
   // evenly matched armies bleed each other dry; a much stronger army barely suffers
   const wl=clamp(.6*close*close,.01,.6),ll=clamp(.55+.35*close,.5,.92);
-  loseFrac(win?wl:ll);
+  const wp=o.def?wallProtect():1;loseFrac((win?wl:ll)*wp);
   const eLoss=win?ll:wl,lost=Math.max(0,before-troops()),killed=Math.round(Math.max(1,enemy)*eLoss*(before/Math.max(1,me)));
   S.exp=C(S.exp+(win?6:3));S.fatigue=C(S.fatigue+20);S.morale=C(S.morale+(win?8:-12));
   gain('strategy',win?1:.5);gain('leadership',.5);
@@ -693,6 +695,7 @@ function fight(enemy,o){
   if(win)S.stats.wins++;
   const odds=close>.85?'a bloody, evenly matched battle':win?(close<.4?'a crushing victory':'a hard-won victory'):(close<.4?'a hopeless fight':'a bitter defeat');
   const byType=Object.keys(UNITS).filter(k=>pre[k]>S.army[k]).map(k=>`${fmt(pre[k]-S.army[k])} ${UNITS[k].n.toLowerCase()}`).concat(pre.mercs>S.mercs?[`${fmt(pre.mercs-S.mercs)} mercenaries`]:[]);
+  if(o.def&&wp<1)log(`🧱 Your walls sheltered the defenders, saving about ${fmt(lost/wp-lost)} lives.`,'g');
   log(`⚔️ Battle report: ${odds}. You lost ${fmt(lost)} of ${fmt(before)} troops${byType.length?' ('+byType.join(', ')+')':''}; the enemy lost about ${fmt(killed)}.`,win?'g':'b');
   toast(`⚔️ ${win?'Victory':'Defeat'}: −${fmt(lost)} of your troops · enemy −${fmt(killed)}`,win?'g':'b');
   if(Math.random()<0.15*(1-s.combat/130)*inj()){const d=R(8,25);s.health=C(s.health-d);log(`You were wounded in the fighting (−${d} health).`,'b')}
@@ -798,7 +801,7 @@ function week(){
       hp.forEach(a=>{const dmg=a.power*R(3,8)/100;r.power=Math.max(20,r.power-dmg*.5);a.power=Math.max(20,a.power-dmg*.3);r.ws=Math.min(100,r.ws+1);if(Math.random()<.25)log(`${a.name}'s army strikes ${r.name} on your behalf.`,'g')});
       if(Math.random()<.3){const e=r.power*R(25,55)/100*(seas()===3?.85:1),res=fight(e,{def:true});r.power=Math.max(20,r.power-e*res.eLoss);
         if(res.win){r.ws+=10;log(`${r.name}'s army attacked ${S.settled?S.home:'your lands'} and was repelled.`,'g')}
-        else{r.ws-=15;const pl=Math.round(S.gold*.12),pd=Math.round(S.pop*.04);S.gold-=pl;S.pop-=pd;S.happy=C(S.happy-8);
+        else{r.ws-=15;const pl=Math.round(S.gold*.12),pd=Math.round(S.pop*.04*wallProtect());S.gold-=pl;S.pop-=pd;S.happy=C(S.happy-8);
           log(`${r.name} overran your defenses, plundering ${fmt(pl)} gold. ${fmt(pd)} citizens were killed.`,'b');if(Math.random()<.35)damageBuilding('The invaders');}
         r.ws=clamp(r.ws,-100,100);if(r.ws<=-100)forcedPeace(r)}
       warWon(r)}
@@ -897,7 +900,7 @@ function gameOver(cause,oldT){
 
 /* ---------- events ---------- */
 const EVENTS=[
-  {w:()=>S.settled&&S.rank>=4&&!S.threats.some(t=>t.type==='horde')?.25*DIFF[S.diff].ev:0,f(){const pw=Math.max(400,armyPower()*R(90,140)/100*DIFF[S.diff].enemy);S.threats.push({type:'horde',name:pick(['the Ash Riders','the Red Steppe Horde','the Wolf Clans','the Iron Khanate','the Sea Raiders']),power:pw,p0:pw,w:24});log('🐎 A barbarian horde pours over your frontier! Destroy it before it bleeds your realm dry.','b');toast('🐎 A barbarian horde invades!','b')}},
+  {w:()=>S.settled&&S.rank>=4&&!S.threats.some(t=>t.type==='horde')?.25*DIFF[S.diff].ev:0,f(){const pw=Math.max(250,armyPower()*R(45,75)/100*DIFF[S.diff].enemy);S.threats.push({type:'horde',name:pick(['the Ash Riders','the Red Steppe Horde','the Wolf Clans','the Iron Khanate','the Sea Raiders']),power:pw,p0:pw,w:24});log('🐎 A barbarian horde pours over your frontier! Destroy it before it bleeds your realm dry.','b');toast('🐎 A barbarian horde invades!','b')}},
   {w:()=>S.settled&&seas()===2?2:0,f(){const f=Math.round(lvl('farm')*R(20,40)+R(10,40));S.res.food+=f;log(`A bountiful harvest! Your farmers gathered an extra ${fmt(f)} food.`,'g')}},
   {w:()=>S.settled?.6:0,f(){let p=R(4,12)/100;if(tech('medicine'))p/=2;if(S.res.medicine>=5){S.res.medicine-=5;p/=2}if(lvl('hospital'))p*=.6;const dd=Math.round(S.pop*p);S.pop-=dd;S.happy=C(S.happy-6);st().health=C(st().health-R(0,8));log(`Plague strikes ${S.home}. ${fmt(dd)} citizens perish.`,'b')}},
   {w:()=>S.settled&&Object.keys(S.b).length?.5:0,f(){damageBuilding('A fire')}},
