@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.8</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.9</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -329,7 +329,7 @@ const BLD={
   housing:{n:'Housing',ico:'🏠',cost:100,wk:2,res:{wood:15},rank:2,max:30,d:'+40 population capacity'},
   lumber:{n:'Lumber mill',ico:'🪵',cost:250,wk:3,res:{},rank:2,max:10,d:'+10 wood/week'},
   market:{n:'Marketplace',ico:'🏪',cost:500,wk:4,res:{wood:30},rank:2,max:10,d:'+60 trade gold/week'},
-  barracks:{n:'Barracks',ico:'⚔️',cost:750,wk:5,res:{wood:40,stone:10},rank:2,max:10,d:'Train 20 soldiers at once'},
+  barracks:{n:'Barracks',ico:'⚔️',cost:750,wk:5,res:{wood:40,stone:10},rank:2,max:10,d:'Train 50 more soldiers at once per level'},
   blacksmith:{n:'Blacksmith',ico:'🔨',cost:600,wk:4,res:{wood:20,stone:20},rank:2,max:5,d:'Better equipment, heavy units'},
   mine:{n:'Mine',ico:'⛏️',cost:1000,wk:6,res:{wood:40},rank:3,max:10,d:'+6 stone and +3 iron per level, and sells spare ore for gold every week. Each extra mine also adds +4% to all ore sales'},
   hospital:{n:'Hospital',ico:'⚕️',cost:1500,wk:8,res:{wood:50,stone:50},rank:4,max:3,d:'Lower mortality, makes medicine'},
@@ -462,6 +462,22 @@ const COMPANY_INC=[0,0,0,350,1500,5000,15000,50000];
 const COMPANY_COST=[0,0,0,5000,12000,25000,60000,150000];
 function ventCost(k){return k==='company'?COMPANY_COST[S.rank]||5000:Math.round(VENT[k].cost*(VSCALE[S.rank]||1))}
 function companyInc(){return COMPANY_INC[S.rank]||0}
+const MAXLV=20;
+// imperial investments: bought instantly with gold, each level permanently improves the empire
+const INV={
+  mint:{n:'Royal mint',ico:'🪙',c:3000,d:L=>`+${L*5}% citizen taxes`,nx:'+5% taxes'},
+  guilds:{n:'Merchant guilds',ico:'⚖️',c:3000,d:L=>`+${L*6}% trade income`,nx:'+6% trade'},
+  granary:{n:'Granary network',ico:'🌾',c:2000,d:L=>`+${L*5}% food production`,nx:'+5% food'},
+  foundry:{n:'Iron foundries',ico:'⚒️',c:2500,d:L=>`+${L*40} iron every week`,nx:'+40 iron/week'},
+  quarry:{n:'Quarries & sawmills',ico:'🪨',c:2000,d:L=>`+${L*40} stone and wood every week`,nx:'+40 stone and wood/week'},
+  college:{n:'War college',ico:'🎖️',c:5000,d:L=>`+${L*3}% army strength, +${L*2}% max equipment`,nx:'+3% army strength'},
+  academy:{n:'Royal academies',ico:'📜',c:4000,d:L=>`+${L*8} research every week`,nx:'+8 research/week'},
+  courts:{n:'Courts of law',ico:'⚖️',c:4000,d:L=>`+${L} stability, legitimacy slowly rises`,nx:'+1 stability'},
+  charters:{n:'Settler charters',ico:'🏘️',c:3000,d:L=>`+${L*5}% population capacity`,nx:'+5% capacity'}
+};
+INV.courts.ico='🏛️';
+function inv(k){return (S.inv&&S.inv[k])||0}
+function invCost(k){return Math.round(INV[k].c*Math.pow(1.35,inv(k)))}
 const CATS=[['kingdom','🏛️','Kingdom'],['military','⚔️','Military'],['economy','💰','Economy'],['diplomacy','🤝','Diplomacy'],['build','🏗️','Build'],['family','👪','Family'],['world','🗺️','World'],['activities','⚡','Activities'],['research','🔬','Research'],['goals','🎯','Goals']];
 
 /* ---------- state ---------- */
@@ -482,10 +498,10 @@ function techCount(){return Object.keys(S.tech||{}).length}
 function techLock(t){if(S.rank<t.rank)return `🔒 ${RANKS[t.rank].n}`;if((S.age||0)<(t.age||0))return `🔒 ${AGES[t.age].n}`;return ''}
 function upow(k){let p=UNITS[k].pow;if(k==='archers'&&tech('longbow'))p+=1.5;if(k==='cavalry'&&tech('stirrup'))p+=3;if(k==='knights'&&tech('stirrup'))p+=4;if(k==='siege'&&tech('engineering'))p*=2;return p}
 function inj(){return (S.gear&&S.gear.plate)?.35:(S.gear&&S.gear.chain)?.6:1}
-function rpWeek(){if(!S.settled)return 0;return (1+st().intelligence/25+lvl('university')*12+cnt('library')*3+(S.edicts&&S.edicts.schools?2:0))*(tech('printing')?1.3:1)}
+function rpWeek(){if(!S.settled)return 0;return (1+st().intelligence/25+lvl('university')*12+inv('academy')*8+cnt('library')*3+(S.edicts&&S.edicts.schools?2:0))*(tech('printing')?1.3:1)}
 function breach(){return (S.army.siege||0)*(tech('engineering')?2:1)+(S.army.cannon||0)*4}
 function inTraining(){return S.training.reduce((a,t)=>a+(t.k==='militia'?0:t.n),0)}
-function trainCap(){return lvl('barracks')*20}
+function trainCap(){return lvl('barracks')*50}
 function realmPop(){return S.pop+S.rivals.reduce((a,r)=>a+(r.alive&&(r.vassal||r.member)?r.pop:0),0)}
 function realmTerr(){return S.terr+S.rivals.reduce((a,r)=>a+(r.alive&&(r.vassal||r.member)?r.terr:0),0)}
 // a powerful realm draws people: higher titles multiply capacity and growth, and a strong army makes your lands feel safe to settle
@@ -494,12 +510,12 @@ function powMult(){return PRESTIGE[S.rank]||1}
 function growMult(){return 1+(powMult()-1)/2}
 function powSettlers(){return S.rank>=4?Math.round(armyPower()*.8):0}
 function baseCap(){return 40+lvl('housing')*40+Math.max(0,S.terr-1)*300+(S.b.castle?S.b.castle.l*300:0)+(S.b.palace?S.b.palace.l*1000:0)}
-function popCap(){return Math.round(baseCap()*powMult()+powSettlers())}
+function popCap(){return Math.round(baseCap()*powMult()*(1+.05*inv('charters'))+powSettlers())}
 function wages(){let w=S.mercs*5;for(const k in UNITS)w+=S.army[k]*UNITS[k].wage;return w}
 function maint(){let m=0;for(const k in S.b)m+=S.b[k].c*S.b[k].l*Math.ceil(BLD[k].cost/400);return m}
 function gain(k,a){const s=st();s[k]=C(s[k]+(a>0?a*(1-s[k]/125):a))}
 function price(k){let p=BASE_PX[k]*S.px[k];if(k==='food'&&seas()===3)p*=1.4;if((k==='iron'||k==='horses')&&S.rivals.some(r=>r.alive&&r.war))p*=1.3;return p}
-function armyPower(){let raw=S.mercs*4;for(const k in UNITS)raw+=(S.army[k]||0)*upow(k);const s=st();return (tech('tactics')?1.15:1)*raw*(0.6+S.morale/250)*(0.7+S.exp/300)*(0.7+S.equip/300)*(0.8+s.strategy/250)*(1-S.fatigue/250)*(seas()===3?0.88:1)}
+function armyPower(){let raw=S.mercs*4;for(const k in UNITS)raw+=(S.army[k]||0)*upow(k);const s=st();return (tech('tactics')?1.15:1)*(1+.03*inv('college'))*raw*(0.6+S.morale/250)*(0.7+S.exp/300)*(0.7+S.equip/300)*(0.8+s.strategy/250)*(1-S.fatigue/250)*(seas()===3?0.88:1)}
 function defMult(){return 1+(tech('bastions')?.3:0)+(tech('engineering')?.1:0)+(S.b.walls?S.b.walls.l*0.25:0)+(S.b.castle?0.35:0)}
 function rulerTitle(){const r=S.ruler;return `${TITLES[r.gender][S.rank]} ${r.name}${S.rank>=3?' '+roman(r.num||1):''}`}
 function realmName(){if(S.rank===0)return 'House '+S.family;if(S.rank===1||!S.settled)return 'Lands of House '+S.family;return REALM[S.rank]+' '+S.home}
@@ -607,7 +623,7 @@ function startGame(){
   CF.world=null;showGame();save();
 }
 function continueGame(){S=load();if(!S)return;showGame()}
-function migrate(){(S.lands||[]).forEach(L=>{if(L.pop>300&&L.def>L.pop*.4)L.def=Math.round(L.pop*R(8,16)/100*(1+S.year*.02)*DIFF[S.diff].enemy)});if(S.rankSince==null)S.rankSince=nowWk()-200;if(S.rankPaid==null)S.rankPaid=S.rank||0;S.tech=S.tech||{};S.rp=S.rp||0;S.gear=S.gear||{};S.quests=S.quests||[];S.questWk=S.questWk||0;S.goals=S.goals||{};S.threats=S.threats||[];S.stats=Object.assign({quests:0,wins:0,warsWon:0,hordes:0},S.stats||{});if(S.army.cannon==null)S.army.cannon=0;if(S.army.musket==null)S.army.musket=0;if(S.age==null)S.age=ageOf();S.council=S.council||{};S.edicts=S.edicts||{};S.ventures=S.ventures||[];S.companies=S.companies||0;S.tourneyCd=S.tourneyCd||0}
+function migrate(){S.inv=S.inv||{};(S.lands||[]).forEach(L=>{if(L.pop>300&&L.def>L.pop*.4)L.def=Math.round(L.pop*R(8,16)/100*(1+S.year*.02)*DIFF[S.diff].enemy)});if(S.rankSince==null)S.rankSince=nowWk()-200;if(S.rankPaid==null)S.rankPaid=S.rank||0;S.tech=S.tech||{};S.rp=S.rp||0;S.gear=S.gear||{};S.quests=S.quests||[];S.questWk=S.questWk||0;S.goals=S.goals||{};S.threats=S.threats||[];S.stats=Object.assign({quests:0,wins:0,warsWon:0,hordes:0},S.stats||{});if(S.army.cannon==null)S.army.cannon=0;if(S.army.musket==null)S.army.musket=0;if(S.age==null)S.age=ageOf();S.council=S.council||{};S.edicts=S.edicts||{};S.ventures=S.ventures||[];S.companies=S.companies||0;S.tourneyCd=S.tourneyCd||0}
 function showGame(){migrate();if(S.deathCause&&st().health>0)S.deathCause=null;$('create').hidden=true;$('game').hidden=false;$('dock').hidden=false;UI={tab:null,rival:null};window.scrollTo(0,0);render();showPending()}
 function restart(){wipe();S=null;$('evs').classList.remove('on');closeTab();$('game').hidden=true;$('dock').hidden=true;$('create').hidden=false;CF.world=null;renderCreate();window.scrollTo(0,0)}
 function restoreCk(){const c=load(CKEY);if(!c)return;S=c;save();$('evs').classList.remove('on');render();toast('Restored to the start of the season.','k')}
@@ -631,8 +647,8 @@ function econ(){
   const d=DIFF[S.diff],s=st(),inc={},exp={},em=econMult();
   if(S.settled){
     const cs=S.council||{},ed=S.edicts||{},rd=cnt('roads')?1.15:1;
-    inc['Citizen taxes']=S.pop*0.5*TAXES[S.tax].m*(0.7+s.stewardship/200)*d.inc*(1+.05*(cs.steward||0))*rd*(tech('admin')?1.1:1)*taxMult();
-    const tr=lvl('market')*60+(cnt('harbor')?400:0)+S.rivals.reduce((a,r)=>a+(r.alive&&r.trade?20+r.pop/150:0),0);if(tr)inc['Trade routes']=tr*d.inc*rd*(bgIs('Merchant')?1.25:1)*(tech('banking')?1.25:1)*em;
+    inc['Citizen taxes']=S.pop*0.5*TAXES[S.tax].m*(0.7+s.stewardship/200)*d.inc*(1+.05*(cs.steward||0))*rd*(tech('admin')?1.1:1)*taxMult()*(1+.05*inv('mint'));
+    const tr=lvl('market')*60+(cnt('harbor')?400:0)+S.rivals.reduce((a,r)=>a+(r.alive&&r.trade?20+r.pop/150:0),0);if(tr)inc['Trade routes']=tr*d.inc*rd*(bgIs('Merchant')?1.25:1)*(tech('banking')?1.25:1)*em*(1+.06*inv('guilds'));
     if(S.companies)inc['Trading companies']=S.companies*companyInc();
     if(lvl('farm'))inc['Agriculture']=lvl('farm')*10*d.inc*em;
     if(lvl('mine'))inc['Spare ore sales']=oreIncome()*d.inc*em;
@@ -651,7 +667,7 @@ function econ(){
   return {inc,exp};
 }
 function netWeekly(){const e=econ();let n=0;for(const k in e.inc)n+=e.inc[k];for(const k in e.exp)n-=e.exp[k];return n}
-function foodProd(){return lvl('farm')*30*(1+(tech('croprot')?.25:0)+(tech('plow')?.25:0)+(bgIs('Farmer')?.25:0))*SFOOD[seas()]*(1+st().stewardship/300)+S.res.livestock*1.5}
+function foodProd(){return lvl('farm')*30*(1+(tech('croprot')?.25:0)+(tech('plow')?.25:0)+(bgIs('Farmer')?.25:0)+.05*inv('granary'))*SFOOD[seas()]*(1+st().stewardship/300)+S.res.livestock*1.5}
 function foodCons(){return ((S.edicts&&S.edicts.granaries)?.85:1)*(bgIs('Peasant')?.9:1)*(S.settled?S.pop*0.15:S.followers*0.25)+soldiers()*0.25+1+(S.spouse?0.5:0)+alive(S.kids).length*0.3}
 
 /* ---------- combat ---------- */
@@ -723,7 +739,7 @@ function week(){
     if(S.settled){const dd=Math.round(S.pop*.03);S.pop-=dd;S.happy=C(S.happy-10);S.morale=C(S.morale-10);if(soldiers())loseFrac(.04);s.health=C(s.health-2);log(`Famine! The granaries are empty and ${dd} citizens starve.`,'b')}
     else{s.health=C(s.health-4);log('You go hungry this week (−4 health). Hunt or fish for food.','b')}}
   // production
-  if(S.settled){S.res.wood+=lvl('lumber')*10;S.res.stone+=lvl('mine')*6;S.res.iron+=lvl('mine')*3;S.res.medicine+=lvl('hospital')*.5;if(S.res.livestock>=2&&Math.random()<.15)S.res.livestock++}
+  if(S.settled){S.res.iron+=inv('foundry')*40;S.res.stone+=inv('quarry')*40;S.res.wood+=inv('quarry')*40;S.res.wood+=lvl('lumber')*10;S.res.stone+=lvl('mine')*6;S.res.iron+=lvl('mine')*3;S.res.medicine+=lvl('hospital')*.5;if(S.res.livestock>=2&&Math.random()<.15)S.res.livestock++}
   // population and mood
   if(S.settled){
     const cap=popCap();
@@ -734,7 +750,8 @@ function week(){
     const wars=S.rivals.filter(r=>r.alive&&r.war).length;
     const t=55+TAXES[S.tax].h+(S.res.food>0?5:-25)+lb+(s.legitimacy-40)/8-wars*6+lvl('hospital')*1.5+(S.b.palace?5:0)+Math.min(8,lvl('market'))+(cnt('cathedral')?6:0)+(cnt('colosseum')?8:0)+(S.edicts.festivals?6:0)+(bgIs('Peasant')?6:0)+(S.edicts.schools?2:0);
     S.happy+=(C(t)-S.happy)*0.1;
-    S.stability+=(C(S.happy*.5+s.legitimacy*.35+s.dread*.15+(S.b.castle?8:0)+(cnt('cathedral')?4:0)+(S.edicts.watch?5:0)-wars*4)-S.stability)*0.08;
+    S.stability+=(C(S.happy*.5+s.legitimacy*.35+s.dread*.15+(S.b.castle?8:0)+(cnt('cathedral')?4:0)+(S.edicts.watch?5:0)+inv('courts')-wars*4)-S.stability)*0.08;
+    if(inv('courts'))s.legitimacy=C(s.legitimacy+.03*inv('courts'));
     s.legitimacy=C(s.legitimacy+(S.stability>55?.05:-.03)+(S.b.palace?S.b.palace.l*.08:0)+(S.b.castle?.04:0));
     s.dread=C(s.dread-.05);
     if(S.rank<2&&S.pop>=40){S.rank=2;S.maxRank=Math.max(S.maxRank,2);log('Your people proclaim you their Village Chief.','k')}
@@ -750,7 +767,7 @@ function week(){
   if(soldiers()>0){
     S.morale+=(C(40+s.leadership*.3+S.happy*.2+(S.council.marshal||0)*4+(cnt('roads')?3:0))-S.morale)*.15;S.fatigue=C(S.fatigue-(cnt('roads')?15:10));
     if(lvl('barracks')&&S.exp<60)S.exp=Math.min(60,S.exp+.4);
-    const need=Math.ceil(soldiers()/40),tgt=Math.min(100,25+lvl('blacksmith')*7+(bgIs('Blacksmith')?15:0));
+    const need=Math.ceil(soldiers()/40),tgt=Math.min(100,25+lvl('blacksmith')*7+(bgIs('Blacksmith')?15:0)+inv('college')*2);
     if(S.res.iron>=need){S.res.iron-=need;S.equip+=(tgt-S.equip)*.1}else S.equip=Math.max(10,S.equip-.3);
     S.loyalty+=(C(50+s.leadership*.4)-S.loyalty)*.1;
   }
@@ -1145,11 +1162,12 @@ const A={
   marryKid(id){const r=S.rivals[id],k=S.kids.find(k=>k.alive&&k.age>=16&&!k.spouse);if(!dip()||!k||r.war)return;if(!use(10))return;
     if(r.rel<0)return say(`${r.name} refuses a match while relations are poor.`,'b');k.spouse=k.g==='M'?pick(FEMALE):pick(MALE);r.rel=Math.min(100,r.rel+30);
     if(r.rel>=50&&!r.ally&&!r.vassal){r.ally=true;say(`${k.name} marries ${k.spouse} of ${r.name}, sealing an alliance.`,'k')}else say(`${k.name} marries ${k.spouse} of ${r.name}.`,'g')},
+  invest(k){if(!INV[k]||!S.settled)return;if(inv(k)>=MAXLV)return toast('Already at the highest level.','b');const c=invCost(k);if(!pay(c))return;S.inv[k]=inv(k)+1;spend('Investments',c);say(`${INV[k].ico} ${INV[k].n} raised to level ${S.inv[k]}: ${INV[k].d(S.inv[k])}.`,'g')},
   build(k){const b=BLD[k];if(S.rank<b.rank)return;if(b.wonder?wonderBusy():slotsUsed()>=slots())return toast(b.wonder?'Only one great work can be built at a time.':`All ${slots()} construction slots are busy.`,'b');
     const q=S.queue.filter(x=>x.k===k&&!x.up).length;if(cnt(k)+q>=maxOf(k))return toast(`Maximum of ${maxOf(k)} reached. Gain territories or kingdom realms to raise it.`,'b');
     const c=bCost(k);if(!resOk(c.r))return toast(`Needs ${resTxt(c.r)}.`,'b');if(!pay(c.g))return;for(const x in c.r)S.res[x]-=c.r[x];
     S.queue.push({k,w:c.w,t:c.w,up:false});spend('Construction',c.g);say(`Construction of a ${b.n.toLowerCase()} begins (${c.w} wk).`,'g')},
-  upgrade(k){const b=BLD[k];if(b.wonder||!S.b[k]||S.b[k].l>=10)return;if(slotsUsed()>=slots())return toast(`All ${slots()} construction slots are busy.`,'b');
+  upgrade(k){const b=BLD[k];if(b.wonder||!S.b[k]||S.b[k].l>=MAXLV)return;if(slotsUsed()>=slots())return toast(`All ${slots()} construction slots are busy.`,'b');
     if(S.queue.some(x=>x.k===k&&x.up))return toast('Already upgrading.','b');const c=uCost(k);if(!resOk(c.r))return toast(`Needs ${resTxt(c.r)}.`,'b');if(!pay(c.g))return;for(const x in c.r)S.res[x]-=c.r[x];
     S.queue.push({k,w:c.w,t:c.w,up:true});spend('Construction',c.g);say(`Upgrading ${b.n.toLowerCase()} to level ${S.b[k].l+1} (${c.w} wk).`,'g')},
   seekSpouse(){if(S.spouse)return;if(!use(20))return;const g=S.ruler.gender==='F'?'M':S.ruler.gender==='M'?'F':(Math.random()<.5?'M':'F');
@@ -1252,7 +1270,7 @@ military(){
   if(!S.settled)return note('You have no lands to defend and no right to raise troops. Take mercenary contracts in Activities to hone your combat skills, then found a settlement.');
   const sol=soldiers();
   let h=`<div class="card hero" style="margin-top:10px"><div class="mu" style="font-size:13px">Army strength</div><div class="big">${fmt(armyPower())}</div><div class="mu" style="font-size:13px">${fmt(sol)} soldiers${S.army.siege?` · ${S.army.siege} siege engines`:''}${S.mercs?` · ${S.mercs} mercenaries`:''} · wages ${fmt(wages())} G/wk${levies()?`<br>+ ${fmt(levies())} from vassal levies`:''}</div></div>`;
-  h+=`<div class="card" style="margin-top:8px"><div class="bars2">${bar('Morale',S.morale,'c-m')}${bar('Experience',S.exp,'c-l')}${bar('Equipment',S.equip,'c-n')}${bar('Fatigue',S.fatigue,'c-h')}${bar('Loyalty',S.loyalty,'c-p')}${bar('Commander skill',st().strategy,'c-s')}</div>${sol?(()=>{const need=Math.ceil(sol/40),tgt=Math.min(100,25+lvl('blacksmith')*7+(bgIs('Blacksmith')?15:0)),ok=S.res.iron>=need;return `<div class="ds" style="margin-top:8px">🛠️ Equipment upkeep: ${fmt(need)} iron/week (you have ${fmt(S.res.iron)}) · max ${tgt}% from blacksmiths${ok?'':` · <span class="bad">Not enough iron, so equipment is wearing out. Buy iron or build mines.</span>`}</div>`})():''}</div>`;
+  h+=`<div class="card" style="margin-top:8px"><div class="bars2">${bar('Morale',S.morale,'c-m')}${bar('Experience',S.exp,'c-l')}${bar('Equipment',S.equip,'c-n')}${bar('Fatigue',S.fatigue,'c-h')}${bar('Loyalty',S.loyalty,'c-p')}${bar('Commander skill',st().strategy,'c-s')}</div>${sol?(()=>{const need=Math.ceil(sol/40),tgt=Math.min(100,25+lvl('blacksmith')*7+(bgIs('Blacksmith')?15:0)+inv('college')*2),ok=S.res.iron>=need;return `<div class="ds" style="margin-top:8px">🛠️ Equipment upkeep: ${fmt(need)} iron/week (you have ${fmt(S.res.iron)}) · max ${tgt}% from blacksmiths${ok?'':` · <span class="bad">Not enough iron, so equipment is wearing out. Buy iron or build mines.</span>`}</div>`})():''}</div>`;
   const wars=S.rivals.filter(r=>r.alive&&r.war);
   if(S.threats.length){h+=sec('Threats');S.threats.forEach((t,i)=>{h+=`<div class="card" style="margin-bottom:8px;border-color:rgba(248,113,113,.35)"><div class="nm">${t.type==='horde'?'🐎 '+t.name:'👤 The pretender '+t.name}</div><div class="ds">${t.type==='horde'?`Raiding your lands · leaves in ${t.w} wk if not destroyed`:'Civil war · stability falls every week · grows if ignored'} · strength ~${fmt(t.power)} (you: ${fmt(armyPower())})</div>
     <div class="tr" style="margin:10px 0"><i class="c-h" style="width:${C(t.power/t.p0*100)}%"></i></div><div class="ds" style="margin-bottom:10px">Break them below 25% of their starting strength to win</div><button class="buy red" style="width:100%" ${S.energy<35||!sol?'disabled':''} onclick="act('strike',${i})">Attack ${en(35)}</button></div>`})}
@@ -1338,14 +1356,17 @@ build(){
     let btns='';
     if(!lock){const bc=bCost(k),qd=S.queue.filter(x=>x.k===k&&!x.up).length;
       if(c+qd<maxOf(k))btns+=`<button class="buy" ${S.gold<bc.g||!resOk(bc.r)||slotsUsed()>=slots()?'disabled':''} onclick="act('build','${k}')">${c?'+1':'Build'}</button>`;
-      if(c&&l<10){const uc=uCost(k);btns+=`<button class="ghost" ${S.gold<uc.g||!resOk(uc.r)||slotsUsed()>=slots()||S.queue.some(x=>x.k===k&&x.up)?'disabled':''} onclick="act('upgrade','${k}')">Lv ${l+1}</button>`}}
+      if(c&&l<MAXLV){const uc=uCost(k);btns+=`<button class="ghost" ${S.gold<uc.g||!resOk(uc.r)||slotsUsed()>=slots()||S.queue.some(x=>x.k===k&&x.up)?'disabled':''} onclick="act('upgrade','${k}')">Lv ${l+1}</button>`}}
     const bc=bCost(k),uc=c?uCost(k):null;
-    const qd=S.queue.filter(x=>x.k===k&&!x.up).length,why=lock?'':c+qd>=maxOf(k)?`Maximum of ${maxOf(k)} reached${l<10?'. Upgrade it'+(buildMult()<6?', or gain more land to raise the limit':'')+'':(buildMult()<6?'. Gain more land to raise the limit':'. Your realm cannot hold more')}`:slotsUsed()>=slots()?'All construction slots are busy':missing(bc);
-    const ds=lock?`🔒 Unlocks at ${RANKS[b.rank].n}`:`${b.d}<br>Build ${fmt(bc.g)}g${resTxt(bc.r)?' + '+resTxt(bc.r):''} · ${bc.w} wk${uc&&l<10?` · Upgrade ${fmt(uc.g)}g${resTxt(uc.r)?' + '+resTxt(uc.r):''}`:''}${why?`<br><span class="bad">${why}</span>`:''}`;
+    const qd=S.queue.filter(x=>x.k===k&&!x.up).length,why=lock?'':c+qd>=maxOf(k)?`Maximum of ${maxOf(k)} reached${l<MAXLV?'. Upgrade it'+(buildMult()<6?', or gain more land to raise the limit':'')+'':(buildMult()<6?'. Gain more land to raise the limit':'. Your realm cannot hold more')}`:slotsUsed()>=slots()?'All construction slots are busy':missing(bc);
+    const ds=lock?`🔒 Unlocks at ${RANKS[b.rank].n}`:`${b.d}<br>Build ${fmt(bc.g)}g${resTxt(bc.r)?' + '+resTxt(bc.r):''} · ${bc.w} wk${uc&&l<MAXLV?` · Upgrade ${fmt(uc.g)}g${resTxt(uc.r)?' + '+resTxt(uc.r):''}`:''}${why?`<br><span class="bad">${why}</span>`:''}`;
     h+=`<div class="row"><div class="ico">${b.ico}</div><div class="info"><div class="nm">${b.n}${c||!lock?`<span class="ct">${c} / ${maxOf(k)}${c?` · Lv ${l}`:''}</span>`:''}</div><div class="ds">${ds}</div></div><div class="bb">${btns}</div></div>`}
   h+='</div>'+sec('Great works')+'<div class="list">';
   for(const k in BLD){const b=BLD[k];if(!b.wonder)continue;const done=cnt(k)>0,q=S.queue.some(x=>x.k===k),lock=S.rank<b.rank,bc=bCost(k);
     h+=row(b.ico,b.n+(done?'<span class="ct">Built</span>':q?'<span class="ct">Under construction</span>':''),lock?`🔒 Unlocks at ${RANKS[b.rank].n}<br>${b.d}`:`${b.d}${done?'':`<br>${fmt(bc.g)}g + ${resTxt(bc.r)} · ${bc.w} wk`}${!done&&!q&&(wonderBusy()||missing(bc))?`<br><span class="bad">${wonderBusy()?'Another great work is underway':missing(bc)}</span>`:''}`,done||q||lock?'':'Build',`act('build','${k}')`,S.gold<bc.g||!resOk(bc.r)||wonderBusy())}
+  h+='</div>'+sec('Imperial investments')+note('Bought instantly with gold. Each level permanently strengthens your empire, up to level 20.')+'<div class="list">';
+  for(const k in INV){const v=INV[k],L=inv(k),c=invCost(k),top=L>=MAXLV;
+    h+=row(v.ico,`${v.n}<span class="ct">Lv ${L} / ${MAXLV}</span>`,`${L?v.d(L):'Not yet founded'}${top?'':` · next: ${v.nx}`}`,top?'Max':fmt(c)+' g',`act('invest','${k}')`,top||S.gold<c)}
   h+='</div>'+note(`Wood ${fmt(S.res.wood)} · Stone ${fmt(S.res.stone)} · Iron ${fmt(S.res.iron)}. Buy materials in the Economy market, or build lumber mills and mines. Great works don't use your construction slots, but only one can be built at a time.`);
   return h},
 family(){
