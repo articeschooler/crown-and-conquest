@@ -68,7 +68,7 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 2.9</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 3.0</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
 </section>
 
@@ -981,7 +981,8 @@ function showPending(){
   $('evBody').innerHTML=`<div class="evk">${c.k||'Event'}</div><h2>${c.t}</h2><p class="evx">${c.x}</p><div class="opts">${c.o.map((o,i)=>`<button class="opt ${o.pri?'pri':''}" ${o.dis?'disabled':''} onclick="choose(${i})"><b>${o.t}</b>${o.s?`<small>${o.s}</small>`:''}</button>`).join('')}</div>`;
   $('evs').classList.add('on');
 }
-function choose(i){const p=S.pending[0];if(!p)return;const o=CH[p.id](p.data).o[i];if(!o||o.dis)return;S.pending.shift();o.f();checkDeath();rankRewards();save();render();showPending()}
+function choose(i){const p=S.pending[0];if(!p)return;const o=CH[p.id](p.data).o[i];if(!o||o.dis)return;S.pending.shift();o.f();checkDeath();rankRewards();save();render();showPending();
+  if(!S.pending.length&&UI.skipLeft&&!S.over){const n=UI.skipLeft;UI.skipLeft=0;advance(n,true)}}
 function showOver(){
   const ck=!DIFF[S.diff].iron&&load(CKEY);
   $('evBody').innerHTML=`<div class="evk">The end of a dynasty</div><h2>House ${esc(S.family)} has fallen</h2><p class="evx">${esc(S.endText||'')}</p>
@@ -1210,11 +1211,17 @@ function render(){
 }
 function nextHint(){const q=reqs(S.rank+1).find(q=>!q.ok);if(S.rank===0&&!S.land)return 'Buy land (200 gold) or find some while exploring';if(S.rank===1&&!S.settled)return `Gather 8 followers (${S.followers}/8) and found a settlement`;
   if(q)return q.b?`Needs: ${q.t}`:`${q.t}: ${fmt(q.cur)} / ${fmt(q.need)}`;return `Costs ${fmt(RANKS[S.rank+1].cost||0)} gold to claim`}
-function advance(n){
+function advance(n,cont){
   if(!S||S.over)return;if(S.pending.length)return showPending();
-  const g0=S.gold;let i=0;
-  for(;i<n;i++){week();checkDeath();rankRewards();ageCheck();if(S.over||S.pending.length)break}
-  save();render();toast(`Week ${S.week} · ${sg(S.gold-g0)} gold`,S.gold>=g0?'g':'b');window.scrollTo({top:0,behavior:'smooth'});showPending()
+  if(!cont){UI.skip={g0:S.gold,done:0,total:n}}
+  const sk=UI.skip||{g0:S.gold,done:0,total:n};let i=0,paused=false;
+  for(;i<n;i++){week();checkDeath();rankRewards();ageCheck();sk.done++;if(S.over)break;if(S.pending.length){paused=i+1<n;break}}
+  // an event interrupted the skip: remember the weeks still to go and carry on once it is answered
+  UI.skipLeft=paused&&!S.over?n-i-1:0;
+  save();render();
+  if(UI.skipLeft)toast(`Paused after ${sk.done} of ${sk.total} weeks for an event. Skipping continues after you choose.`,'k');
+  else{toast(`${sk.total>1?sk.total+' weeks passed · ':''}Week ${S.week} · ${sg(S.gold-sk.g0)} gold`,S.gold>=sk.g0?'g':'b');UI.skip=null}
+  window.scrollTo({top:0,behavior:'smooth'});showPending()
 }
 
 /* ---------- sheets ---------- */
