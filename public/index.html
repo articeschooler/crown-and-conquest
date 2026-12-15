@@ -68,8 +68,10 @@ button{cursor:pointer}
     <div class="fl">Difficulty</div><div class="seg" id="fDiff"></div><div class="hint" id="diffHint"></div>
     <div class="fl">World</div><div class="world"><div id="fWorld"></div><button class="ghost" onclick="CF.world=genWorld();renderCreate()">↻</button></div>
   </div>
-  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 3.1</span></div>
+  <div class="startinfo">Age 18 · no land, soldiers or reputation. Your background decides the rest<br><span style="opacity:.55">Version 3.2</span></div>
   <button class="cta" onclick="startGame()">Begin your life</button>
+  <a class="disc" href="https://discord.gg/mtnXyDs4P" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 0 13.5.3 18a19.9 19.9 0 0 0 6 3l1.3-2.1a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.1 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.7-13.6ZM8.5 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>Join our Discord</a>
+  <div class="startinfo" style="margin-top:8px">Share tips, report bugs and suggest features</div>
 </section>
 
 <style>
@@ -205,6 +207,7 @@ button{cursor:pointer}
 
 <style>
 /* compact layout tuned for iPhone */
+.disc{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;border-radius:15px;background:#5865F2;color:#fff;font-weight:700;font-size:15px;text-decoration:none;margin-top:10px;box-shadow:0 8px 24px rgba(88,101,242,.3)}.disc:active{transform:scale(.985)}.disc svg{width:22px;height:22px;fill:#fff}
 .rn{width:100%;margin-top:5px;background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:7px 10px;color:var(--tx);outline:none}.rn:focus{border-color:rgba(247,198,92,.6)}
 .path summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer}
 .path summary::-webkit-details-marker{display:none}
@@ -1469,6 +1472,7 @@ TABS.game=function(){
   h+=sec('Save code')+note('Browser storage can be cleared, and it doesn\'t follow you to other devices. Copy a save code to keep a backup or continue on another phone or computer.');
   h+=`<div class="list">${row('📋','Copy save code','Backup text for this game','Copy',"copyCode()",iron||S.over)}</div><textarea class="code" id="codeOut" readonly hidden onclick="this.select()"></textarea>`;
   h+=sec('Load from code')+`<textarea class="code" id="codeIn" placeholder="Paste a save code here"></textarea><button class="buy" style="width:100%;margin-top:8px" onclick="importCode('codeIn')">Load save code</button>`;
+  h+=sec('Community')+`<a class="disc" href="https://discord.gg/mtnXyDs4P" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 0 13.5.3 18a19.9 19.9 0 0 0 6 3l1.3-2.1a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.1 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.7-13.6ZM8.5 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>Join our Discord</a>`;
   h+=sec('Game')+`<div class="list">${row('🔄','Start a new life','Returns to character creation','New game',"newGameFromMenu()",false,'red')}</div>`;
   return h};
 
